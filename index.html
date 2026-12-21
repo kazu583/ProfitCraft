@@ -1,0 +1,1575 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ProfitCraft - 飲食店向け 予算・売上・FL＆損益管理システム</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap');
+    body { font-family: 'Noto Sans JP', sans-serif; background-color: #f8fafc; }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type=number] { -moz-appearance: textfield; }
+
+    @page { size: A4 portrait; margin: 10mm; }
+    @media print {
+      body * { visibility: hidden; }
+      .no-print { display: none !important; }
+      #print-report, #print-report * { visibility: visible; }
+      #print-report {
+        display: block !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: #fff;
+        color: #000;
+      }
+    }
+  </style>
+</head>
+<body class="text-slate-800">
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="bg-slate-900 text-white shadow-md no-print sticky top-0 z-30">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap justify-between items-center gap-3">
+      <div class="flex items-center space-x-3">
+        <div class="bg-emerald-500 text-slate-900 p-2 rounded-lg font-bold text-xl">
+          <i class="fa-solid fa-chart-line"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-wider flex items-center flex-wrap gap-1.5">
+            <span>ProfitCraft</span>
+            <span class="text-xs bg-emerald-500/20 text-emerald-400 border border-emerald-400/30 px-2 py-0.5 rounded">FL &amp; P/L</span>
+            <span class="text-[11px] bg-slate-800 text-emerald-300 px-2 py-0.5 rounded font-normal">
+              <i class="fa-solid fa-check mr-1"></i>端末自動保存ON
+            </span>
+          </h1>
+          <p class="text-xs text-slate-400">ChefCost AI・ShiftCraft連動 予算・売上・損益分岐点管理</p>
+        </div>
+      </div>
+
+      <!-- 月切り替え ＆ ナビゲーション -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center bg-slate-800 rounded-lg border border-slate-700 p-1 text-xs">
+          <button onclick="changeMonth(-1)" class="px-2 py-1.5 hover:bg-slate-700 rounded text-slate-300 hover:text-white transition" title="前月">
+            <i class="fa-solid fa-chevron-left"></i>
+          </button>
+          <span id="current-month-label" class="px-3 font-bold text-sm text-amber-400 min-w-[105px] text-center">2026年12月</span>
+          <button onclick="changeMonth(1)" class="px-2 py-1.5 hover:bg-slate-700 rounded text-slate-300 hover:text-white transition" title="翌月">
+            <i class="fa-solid fa-chevron-right"></i>
+          </button>
+        </div>
+
+        <nav class="flex flex-wrap gap-1 bg-slate-800 p-1 rounded-lg text-xs sm:text-sm">
+          <button onclick="switchTab('dashboard')" id="tab-dashboard" class="px-3 py-2 rounded-md font-medium bg-emerald-500 text-slate-900 transition">
+            <i class="fa-solid fa-gauge-high mr-1"></i>ダッシュボード
+          </button>
+          <button onclick="switchTab('daily')" id="tab-daily" class="px-3 py-2 rounded-md font-medium text-slate-300 hover:text-white transition">
+            <i class="fa-solid fa-table-list mr-1"></i>日別売上入力
+          </button>
+          <button onclick="switchTab('sync')" id="tab-sync" class="px-3 py-2 rounded-md font-medium text-slate-300 hover:text-white transition">
+            <i class="fa-solid fa-arrows-rotate mr-1"></i>データ連携
+          </button>
+          <button onclick="switchTab('settings')" id="tab-settings" class="px-3 py-2 rounded-md font-medium text-slate-300 hover:text-white transition">
+            <i class="fa-solid fa-sliders mr-1"></i>固定費・設定
+          </button>
+        </nav>
+
+        <button onclick="printMonthlyReport()" class="px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-900 text-xs font-bold flex items-center transition shadow-sm">
+          <i class="fa-solid fa-print mr-1.5"></i>A4印刷
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 no-print space-y-6">
+
+    <!-- 連携ステータスミニバー -->
+    <div class="bg-white border border-slate-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm">
+      <div class="flex flex-wrap items-center gap-3">
+        <span class="font-bold text-slate-500"><i class="fa-solid fa-link text-emerald-500 mr-1"></i>引用ステータス:</span>
+        <span id="status-chefcost" class="px-2.5 py-1 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-bold">
+          ChefCost AI 原価率: 30.0%
+        </span>
+        <span id="status-shiftcraft" class="px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-800 border border-indigo-200 font-bold">
+          ShiftCraft 人件費: 未同期
+        </span>
+        <span id="status-fixedcost" class="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 border border-slate-200 font-bold">
+          月間固定費: ¥650,000
+        </span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="quickSyncAll()" class="px-3 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-bold transition">
+          <i class="fa-solid fa-bolt text-amber-400 mr-1"></i>一括自動引用
+        </button>
+        <button onclick="switchTab('daily')" class="px-3 py-1 bg-emerald-500 hover:bg-emerald-600 text-slate-900 rounded-lg font-bold transition">
+          <i class="fa-solid fa-pen mr-1"></i>今日の売上を入力
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 1: ダッシュボード ==================== -->
+    <section id="view-dashboard" class="space-y-6">
+
+      <!-- KPI 5枚カード -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <!-- 1. 累計売上 -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col justify-between">
+          <div class="flex justify-between items-start">
+            <span class="text-xs font-bold text-slate-500">累計売上 (実績)</span>
+            <span id="kpi-budget-badge" class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">達成率 0%</span>
+          </div>
+          <div class="text-2xl font-bold text-slate-900 mt-1 font-mono">¥<span id="kpi-sales">0</span></div>
+          <div class="mt-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500 space-y-0.5">
+            <div class="flex justify-between"><span>月間予算:</span><span class="font-bold font-mono">¥<span id="kpi-budget">0</span></span></div>
+            <div class="flex justify-between"><span>着地予測:</span><span class="font-bold font-mono text-emerald-700">¥<span id="kpi-sales-forecast">0</span></span></div>
+          </div>
+        </div>
+
+        <!-- 2. 原価率 -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col justify-between">
+          <div class="flex justify-between items-start">
+            <span class="text-xs font-bold text-slate-500">理論原価 / 原価率</span>
+            <span id="kpi-cost-badge" class="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">適正</span>
+          </div>
+          <div class="text-2xl font-bold text-slate-900 mt-1 font-mono"><span id="kpi-cost-rate">0.0</span><span class="text-sm">%</span></div>
+          <div class="mt-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500 space-y-0.5">
+            <div class="flex justify-between"><span>理論原価計:</span><span class="font-bold font-mono">¥<span id="kpi-theo-cost">0</span></span></div>
+            <div class="flex justify-between"><span>実仕入計:</span><span class="font-bold font-mono" id="kpi-actual-purch-wrap">¥<span id="kpi-actual-purch">0</span></span></div>
+          </div>
+        </div>
+
+        <!-- 3. 人件費率 -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col justify-between">
+          <div class="flex justify-between items-start">
+            <span class="text-xs font-bold text-slate-500">人件費 / 人件費率</span>
+            <span id="kpi-labor-badge" class="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">適正</span>
+          </div>
+          <div class="text-2xl font-bold text-slate-900 mt-1 font-mono"><span id="kpi-labor-rate">0.0</span><span class="text-sm">%</span></div>
+          <div class="mt-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500 space-y-0.5">
+            <div class="flex justify-between"><span>実績日人件費:</span><span class="font-bold font-mono">¥<span id="kpi-labor-actual">0</span></span></div>
+            <div class="flex justify-between"><span>月間人件費計:</span><span class="font-bold font-mono text-indigo-700">¥<span id="kpi-labor-month">0</span></span></div>
+          </div>
+        </div>
+
+        <!-- 4. FL比率 -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border-2 border-slate-200 flex flex-col justify-between" id="kpi-fl-card">
+          <div class="flex justify-between items-start">
+            <span class="text-xs font-bold text-slate-600">FL比率 (原価+人件費)</span>
+            <span id="kpi-fl-badge" class="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">良好</span>
+          </div>
+          <div class="text-2xl font-bold mt-1 font-mono" id="kpi-fl-rate-wrap"><span id="kpi-fl-rate">0.0</span><span class="text-sm">%</span></div>
+          <div class="mt-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500 space-y-0.5">
+            <div class="flex justify-between"><span>目標FL上限:</span><span class="font-bold font-mono"><span id="kpi-fl-target">60.0</span>%</span></div>
+            <div class="flex justify-between"><span>FLコスト計:</span><span class="font-bold font-mono">¥<span id="kpi-fl-cost">0</span></span></div>
+          </div>
+        </div>
+
+        <!-- 5. 営業利益（実績＆着地予測） -->
+        <div class="bg-slate-900 text-white p-4 rounded-xl shadow-sm flex flex-col justify-between">
+          <div class="flex justify-between items-start">
+            <span class="text-xs font-bold text-slate-300">月末 営業利益見込</span>
+            <span id="kpi-profit-badge" class="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">黒字見込</span>
+          </div>
+          <div class="text-2xl font-bold mt-1 font-mono" id="kpi-profit-forecast-wrap">¥<span id="kpi-profit-forecast">0</span></div>
+          <div class="mt-2 pt-2 border-t border-slate-800 text-[11px] text-slate-400 space-y-0.5">
+            <div class="flex justify-between"><span>現在までの利益:</span><span class="font-bold font-mono text-white">¥<span id="kpi-profit-current">0</span></span></div>
+            <div class="flex justify-between"><span>予測営業利益率:</span><span class="font-bold font-mono text-amber-400"><span id="kpi-profit-rate">0.0</span>%</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 損益分岐点（BEP）アナライザー ＆ 客単価・ロスチェック -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- 損益分岐点カード -->
+        <div class="lg:col-span-7 bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-800 flex items-center">
+                <i class="fa-solid fa-scale-balanced text-emerald-600 mr-2"></i>今月の損益分岐点（黒字ライン）進捗
+              </h2>
+              <p class="text-[11px] text-slate-400 mt-0.5">算出式：(月間固定費 ＋ 月間人件費見込) ÷ (1 − 適用原価率)</p>
+            </div>
+            <span id="bep-status-pill" class="text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-800">
+              黒字まであと ¥0
+            </span>
+          </div>
+
+          <!-- プログレスバー -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs font-bold">
+              <span class="text-slate-600">現在累計売上: <span class="font-mono text-slate-900">¥<span id="bep-current-sales">0</span></span></span>
+              <span class="text-emerald-700">損益分岐点: <span class="font-mono">¥<span id="bep-target-sales">0</span></span> (<span id="bep-percent">0.0</span>%)</span>
+            </div>
+            <div class="w-full bg-slate-100 h-4 rounded-full overflow-hidden border border-slate-200">
+              <div id="bep-progress-bar" class="h-full bg-gradient-to-r from-amber-400 to-emerald-500 transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-3 pt-1 text-center">
+            <div class="bg-slate-50 p-3 rounded-lg border border-slate-100">
+              <span class="text-[11px] text-slate-500 block">固定費＋月間人件費</span>
+              <span class="text-sm font-bold font-mono text-slate-800">¥<span id="bep-total-fixed">0</span></span>
+            </div>
+            <div class="bg-slate-50 p-3 rounded-lg border border-slate-100">
+              <span class="text-[11px] text-slate-500 block">限界利益率 (1−原価率)</span>
+              <span class="text-sm font-bold font-mono text-slate-800"><span id="bep-margin-rate">70.0</span>%</span>
+            </div>
+            <div class="bg-amber-50 p-3 rounded-lg border border-amber-200">
+              <span class="text-[11px] text-amber-800 block">残り日数 1日必要売上</span>
+              <span class="text-sm font-bold font-mono text-amber-900">¥<span id="bep-daily-needed">0</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 客数・客単価 ＆ 理論原価 vs 実仕入ロス -->
+        <div class="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
+          <!-- 客単価サマリー -->
+          <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col justify-between">
+            <div class="flex justify-between items-center mb-2">
+              <h3 class="text-xs font-bold text-slate-700"><i class="fa-solid fa-users text-sky-500 mr-1.5"></i>客数・客単価サマリー（任意入力集計）</h3>
+              <span class="text-[11px] text-slate-400">入力日数: <strong id="cust-days">0</strong>日</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="bg-sky-50/70 p-2 rounded-lg">
+                <span class="text-[10px] text-sky-700 block">累計客数</span>
+                <span class="text-base font-bold font-mono text-slate-900"><span id="cust-total">0</span><span class="text-xs">人</span></span>
+              </div>
+              <div class="bg-sky-50/70 p-2 rounded-lg">
+                <span class="text-[10px] text-sky-700 block">平均客単価</span>
+                <span class="text-base font-bold font-mono text-sky-800">¥<span id="cust-avg-spend">0</span></span>
+              </div>
+              <div class="bg-sky-50/70 p-2 rounded-lg">
+                <span class="text-[10px] text-sky-700 block">1日平均客数</span>
+                <span class="text-base font-bold font-mono text-slate-800"><span id="cust-avg-day">0</span><span class="text-xs">人</span></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 理論原価 vs 実仕入ロスチェック -->
+          <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col justify-between">
+            <div class="flex justify-between items-center mb-2">
+              <h3 class="text-xs font-bold text-slate-700"><i class="fa-solid fa-magnifying-glass-dollar text-rose-500 mr-1.5"></i>理論原価 vs 実仕入（ロス・在庫チェック）</h3>
+              <span id="loss-badge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-500">実仕入未入力</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="bg-slate-50 p-2 rounded-lg">
+                <span class="text-[10px] text-slate-500 block">理論原価累計</span>
+                <span class="text-sm font-bold font-mono text-slate-800">¥<span id="loss-theo">0</span></span>
+              </div>
+              <div class="bg-slate-50 p-2 rounded-lg">
+                <span class="text-[10px] text-slate-500 block">実仕入累計</span>
+                <span class="text-sm font-bold font-mono text-slate-800">¥<span id="loss-actual">0</span></span>
+              </div>
+              <div class="bg-slate-50 p-2 rounded-lg">
+                <span class="text-[10px] text-slate-500 block">差異 (実−理論)</span>
+                <span class="text-sm font-bold font-mono" id="loss-diff">¥0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- グラフ2つ -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+          <h3 class="text-sm font-bold text-slate-800 mb-3"><i class="fa-solid fa-chart-column text-emerald-500 mr-1.5"></i>日別 実績売上 vs 売上予算</h3>
+          <div class="h-64"><canvas id="chart-sales"></canvas></div>
+        </div>
+        <div class="lg:col-span-5 bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+          <h3 class="text-sm font-bold text-slate-800 mb-3"><i class="fa-solid fa-wave-square text-amber-500 mr-1.5"></i>日別 FL比率推移（目標ライン比較）</h3>
+          <div class="h-64"><canvas id="chart-fl"></canvas></div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== TAB 2: 日別売上入力 ==================== -->
+    <section id="view-daily" class="hidden space-y-4">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap justify-between items-center gap-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-800">日別 売上・原価・人件費・損益テーブル</h2>
+          <p class="text-xs text-slate-500">基本は<strong>「実績売上」を打ち込むだけ</strong>で原価・FL比率・営業利益が自動計算されます。客数・実仕入額は任意で入力できます。</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 text-xs">
+          <label class="inline-flex items-center space-x-1.5 cursor-pointer bg-slate-100 px-3 py-1.5 rounded-lg">
+            <input type="checkbox" id="toggle-optional-cols" checked onchange="toggleOptionalColumns()" class="accent-emerald-600">
+            <span class="font-bold text-slate-700">任意欄（客数・実仕入）を表示</span>
+          </label>
+          <button onclick="openBudgetDistributeModal()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-lg transition">
+            <i class="fa-solid fa-wand-magic-sparkles text-amber-400 mr-1"></i>月間予算を一括配分
+          </button>
+        </div>
+      </div>
+
+      <!-- 日別一覧テーブル -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-900 text-slate-200 whitespace-nowrap">
+              <tr>
+                <th class="py-3 px-2.5 sticky left-0 bg-slate-900 z-10">日付</th>
+                <th class="py-3 px-2 text-right">売上予算</th>
+                <th class="py-3 px-2 text-right bg-emerald-900/50 text-emerald-300">実績売上 (入力)</th>
+                <th class="py-3 px-2 text-right">達成率</th>
+                <th class="py-3 px-2 text-right">理論原価</th>
+                <th class="py-3 px-2 text-right">人件費</th>
+                <th class="py-3 px-2 text-center">FL比率</th>
+                <th class="py-3 px-2 text-right opt-col">客数 (任意)</th>
+                <th class="py-3 px-2 text-right opt-col">客単価</th>
+                <th class="py-3 px-2 text-right opt-col">実仕入 (任意)</th>
+                <th class="py-3 px-2 text-right">日次営業利益</th>
+              </tr>
+            </thead>
+            <tbody id="daily-table-body" class="divide-y divide-slate-200">
+              <!-- JSで描画 -->
+            </tbody>
+            <tfoot id="daily-table-foot" class="bg-slate-100 font-bold border-t-2 border-slate-300 whitespace-nowrap">
+              <!-- JSで合計描画 -->
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: データ連携センター ==================== -->
+    <section id="view-sync" class="hidden space-y-6">
+      <div class="bg-slate-900 text-white p-5 rounded-xl shadow-sm flex flex-wrap justify-between items-center gap-4">
+        <div>
+          <h2 class="text-base font-bold flex items-center">
+            <i class="fa-solid fa-arrows-rotate text-emerald-400 mr-2"></i>シリーズ連携センター（ChefCost AI × ShiftCraft）
+          </h2>
+          <p class="text-xs text-slate-400 mt-1">同じブラウザ（同一ドメイン配下）ならボタン1つで自動引用、別端末のデータはJSONファイルから取り込めます。</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="quickSyncAll()" class="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-slate-900 font-bold text-xs rounded-lg transition">
+            <i class="fa-solid fa-bolt mr-1"></i>両ツールからワンクリック自動引用
+          </button>
+          <button onclick="loadDemoMonthData()" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs rounded-lg transition">
+            <i class="fa-solid fa-flask text-amber-400 mr-1"></i>飲食店1ヶ月デモデータを入れる
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- ChefCost AI 連携カード -->
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+          <div class="flex justify-between items-start border-b border-slate-100 pb-3">
+            <div class="flex items-center space-x-3">
+              <div class="bg-amber-500 text-slate-900 w-10 h-10 rounded-lg flex items-center justify-center text-lg">
+                <i class="fa-solid fa-utensils"></i>
+              </div>
+              <div>
+                <h3 class="font-bold text-slate-800">ChefCost AI（原価率データ引用）</h3>
+                <p class="text-xs text-slate-500">保存済みグランドメニュー全体の原価率を自動算出して引用</p>
+              </div>
+            </div>
+            <span id="sync-chef-time" class="text-[11px] text-slate-400">未同期</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-center">
+            <div class="bg-amber-50 border border-amber-200 p-3 rounded-lg">
+              <span class="text-[11px] text-amber-800 block">加重平均原価率</span>
+              <span class="text-2xl font-bold font-mono text-slate-900"><span id="sync-chef-weighted">30.0</span>%</span>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 p-3 rounded-lg">
+              <span class="text-[11px] text-slate-500 block">単純平均原価率 (対象メニュー)</span>
+              <span class="text-2xl font-bold font-mono text-slate-800"><span id="sync-chef-simple">30.0</span>%</span>
+              <span class="text-[10px] text-slate-400 block">(<span id="sync-chef-count">0</span>品目)</span>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 p-3.5 rounded-lg border border-slate-200 space-y-2 text-xs">
+            <span class="font-bold text-slate-700 block">売上計算に適用する原価率モード：</span>
+            <div class="flex flex-wrap gap-3">
+              <label class="flex items-center space-x-1.5 cursor-pointer">
+                <input type="radio" name="costRateMode" value="weighted" onchange="changeCostRateMode('weighted')" class="accent-amber-500">
+                <span>加重平均を採用</span>
+              </label>
+              <label class="flex items-center space-x-1.5 cursor-pointer">
+                <input type="radio" name="costRateMode" value="simple" onchange="changeCostRateMode('simple')" class="accent-amber-500">
+                <span>単純平均を採用</span>
+              </label>
+              <label class="flex items-center space-x-1.5 cursor-pointer">
+                <input type="radio" name="costRateMode" value="manual" onchange="changeCostRateMode('manual')" class="accent-amber-500">
+                <span>手動指定:</span>
+                <input type="number" id="manual-cost-rate-input" step="0.1" min="0" max="100" value="30.0" oninput="updateManualCostRate(this.value)" class="w-16 border border-slate-300 rounded px-1.5 py-0.5 text-right font-mono bg-white">
+                <span>%</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button onclick="syncFromChefCostLocal()" class="flex-1 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold text-xs rounded-lg transition">
+              <i class="fa-solid fa-bolt mr-1"></i>ブラウザから自動引用
+            </button>
+            <label class="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs rounded-lg transition text-center cursor-pointer">
+              <i class="fa-solid fa-file-import mr-1"></i>ChefCost JSONを読込
+              <input type="file" accept=".json" class="hidden" onchange="importChefCostJson(event)">
+            </label>
+          </div>
+        </div>
+
+        <!-- ShiftCraft 連携カード -->
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+          <div class="flex justify-between items-start border-b border-slate-100 pb-3">
+            <div class="flex items-center space-x-3">
+              <div class="bg-indigo-600 text-white w-10 h-10 rounded-lg flex items-center justify-center text-lg">
+                <i class="fa-solid fa-calendar-days"></i>
+              </div>
+              <div>
+                <h3 class="font-bold text-slate-800">ShiftCraft（人件費・日別予算引用）</h3>
+                <p class="text-xs text-slate-500">日別のシフト人件費（社員日割り込）と売上目標を引用</p>
+              </div>
+            </div>
+            <span id="sync-shift-time" class="text-[11px] text-slate-400">未同期</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-center">
+            <div class="bg-indigo-50 border border-indigo-200 p-3 rounded-lg">
+              <span class="text-[11px] text-indigo-800 block">今月の人件費合計（引用済）</span>
+              <span class="text-2xl font-bold font-mono text-slate-900">¥<span id="sync-shift-labor">0</span></span>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 p-3 rounded-lg">
+              <span class="text-[11px] text-slate-500 block">今月の売上予算合計</span>
+              <span class="text-2xl font-bold font-mono text-slate-800">¥<span id="sync-shift-budget">0</span></span>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 p-3.5 rounded-lg border border-slate-200 space-y-2 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-700">社員月額人件費（自動日割り加算・任意）：</span>
+              <div class="inline-flex items-center border border-slate-300 rounded bg-white px-2 py-1">
+                <span class="text-slate-500 mr-1">¥</span>
+                <input type="number" id="monthly-salaried-labor" value="0" min="0" onchange="updateSalariedLabor(this.value)" class="w-24 text-right font-mono font-bold focus:outline-none">
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-400">※ShiftCraft側のシフトに社員給与が含まれていない場合、ここに入力すると月日数で日割りして各日の人件費へ自動加算します。</p>
+          </div>
+
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button onclick="syncFromShiftCraftLocal()" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-lg transition">
+              <i class="fa-solid fa-bolt mr-1"></i>ブラウザから自動引用
+            </button>
+            <label class="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs rounded-lg transition text-center cursor-pointer">
+              <i class="fa-solid fa-file-import mr-1"></i>ShiftCraft JSONを読込
+              <input type="file" accept=".json" class="hidden" onchange="importShiftCraftJson(event)">
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: 固定費・設定＆バックアップ ==================== -->
+    <section id="view-settings" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- 月間固定費リスト -->
+        <div class="lg:col-span-7 bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+          <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-800"><i class="fa-solid fa-building-columns text-emerald-600 mr-2"></i>月間固定費マスタ（家賃・光熱費など）</h2>
+              <p class="text-xs text-slate-500">ここに入力した固定費合計が、営業利益・損益分岐点の計算に自動反映されます。</p>
+            </div>
+            <div class="text-right">
+              <span class="text-[11px] text-slate-400 block">月間固定費 合計</span>
+              <span class="text-xl font-bold font-mono text-slate-900">¥<span id="settings-fixed-total">0</span></span>
+            </div>
+          </div>
+
+          <div id="fixed-costs-list" class="space-y-2">
+            <!-- JS描画 -->
+          </div>
+
+          <div class="flex gap-2 pt-2 border-t border-slate-100">
+            <input type="text" id="new-fixed-name" placeholder="項目名（例：POSレジ月額、リネン費）" class="flex-1 text-xs border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:border-emerald-500">
+            <div class="inline-flex items-center border border-slate-300 rounded-lg px-2.5 bg-white">
+              <span class="text-xs text-slate-500 mr-1">¥</span>
+              <input type="number" id="new-fixed-amount" placeholder="月額" min="0" class="w-24 text-xs text-right font-mono focus:outline-none">
+            </div>
+            <button onclick="addFixedCostItem()" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg transition whitespace-nowrap">
+              ＋ 追加
+            </button>
+          </div>
+        </div>
+
+        <!-- 目標基準 ＆ バックアップ -->
+        <div class="lg:col-span-5 space-y-6">
+          <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+            <h2 class="text-base font-bold text-slate-800 border-b border-slate-100 pb-2">
+              <i class="fa-solid fa-bullseye text-amber-500 mr-2"></i>店舗基本情報・目標アラート基準
+            </h2>
+            <div class="space-y-3 text-xs">
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">店舗名（A4印刷レポートに表示）</label>
+                <input type="text" id="setting-store-name" onchange="updateStoreSettings()" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:border-emerald-500">
+              </div>
+              <div class="grid grid-cols-3 gap-3">
+                <div>
+                  <label class="block font-bold text-slate-600 mb-1">目標原価率 (%)</label>
+                  <input type="number" id="setting-target-cost" step="0.5" onchange="updateStoreSettings()" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-right font-mono font-bold">
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-600 mb-1">目標人件費率 (%)</label>
+                  <input type="number" id="setting-target-labor" step="0.5" onchange="updateStoreSettings()" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-right font-mono font-bold">
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-600 mb-1">目標FL上限 (%)</label>
+                  <input type="number" id="setting-target-fl" step="0.5" onchange="updateStoreSettings()" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-right font-mono font-bold">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+            <h2 class="text-base font-bold text-slate-800 border-b border-slate-100 pb-2">
+              <i class="fa-solid fa-database text-indigo-600 mr-2"></i>バックアップ・データ管理
+            </h2>
+            <p class="text-xs text-slate-500">全月の売上実績・予算・固定費設定をJSONファイルに書き出し、別端末への移行や定期バックアップができます。</p>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button onclick="exportProfitCraftJson()" class="flex-1 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg transition">
+                <i class="fa-solid fa-download mr-1"></i>JSONバックアップ保存
+              </button>
+              <label class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg transition text-center cursor-pointer">
+                <i class="fa-solid fa-upload mr-1"></i>JSONから復元
+                <input type="file" accept=".json" class="hidden" onchange="importProfitCraftJson(event)">
+              </label>
+            </div>
+            <div class="flex justify-between pt-2 border-t border-slate-100">
+              <button onclick="clearCurrentMonthSales()" class="text-xs text-rose-600 hover:underline font-bold">
+                今月の実績売上・客数・仕入をクリア
+              </button>
+              <button onclick="resetAllData()" class="text-xs text-slate-400 hover:text-rose-600">
+                全データ初期化
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== 月間予算一括配分モーダル ==================== -->
+  <div id="budget-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex justify-between items-center">
+        <h3 class="text-sm font-bold"><i class="fa-solid fa-wand-magic-sparkles text-amber-400 mr-1.5"></i>月間売上予算を一括配分</h3>
+        <button onclick="closeBudgetModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-5 space-y-4 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">今月の月間売上目標（円）</label>
+          <div class="flex items-center border border-slate-300 rounded-lg px-3 py-2 bg-slate-50">
+            <span class="font-bold text-slate-500 mr-1">¥</span>
+            <input type="number" id="dist-monthly-budget" value="3500000" step="10000" class="w-full text-base font-bold font-mono bg-transparent focus:outline-none">
+          </div>
+        </div>
+        <div class="space-y-2">
+          <span class="font-bold text-slate-700 block">配分パターン：</span>
+          <label class="flex items-center space-x-2 p-2.5 border border-slate-200 rounded-lg cursor-pointer hover:bg-slate-50">
+            <input type="radio" name="distPattern" value="weekend" checked class="accent-emerald-600">
+            <div>
+              <span class="font-bold block">飲食店・週末重視配分（おすすめ）</span>
+              <span class="text-slate-400">平日 1.0倍 ／ 金・土 1.5倍 ／ 日 1.25倍 で自動配分</span>
+            </div>
+          </label>
+          <label class="flex items-center space-x-2 p-2.5 border border-slate-200 rounded-lg cursor-pointer hover:bg-slate-50">
+            <input type="radio" name="distPattern" value="even" class="accent-emerald-600">
+            <div>
+              <span class="font-bold block">全日程 均等配分</span>
+              <span class="text-slate-400">月の日数で均等に割り振ります</span>
+            </div>
+          </label>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button onclick="closeBudgetModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg">キャンセル</button>
+          <button onclick="applyBudgetDistribution()" class="px-5 py-2 bg-emerald-500 hover:bg-emerald-600 text-slate-900 font-bold rounded-lg">配分を実行</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== A4印刷用 月次経営レポート ==================== -->
+  <div id="print-report" class="hidden p-2 text-xs"></div>
+
+  <script>
+    // ====== 定数・状態管理 ======
+    const STORAGE_KEY_PROFIT = 'profitcraft_data_v1';
+    const CHEFCOST_ING_KEY = 'chefcost_ingredients_v1';
+    const CHEFCOST_REC_KEY = 'chefcost_recipes_v1';
+
+    const DEFAULT_STATE = {
+      storeName: 'キッチン＆バル サンプル店',
+      targetCostRate: 30.0,
+      targetLaborRate: 30.0,
+      targetFlRate: 60.0,
+      costRateMode: 'weighted', // 'weighted' | 'simple' | 'manual'
+      manualCostRate: 30.0,
+      chefCostSync: {
+        weightedRate: 30.0,
+        simpleRate: 30.0,
+        menuCount: 0,
+        syncedAt: null
+      },
+      shiftCraftSync: {
+        syncedAt: null,
+        monthlySalariedLabor: 0
+      },
+      fixedCosts: [
+        { id: 'fc-1', name: '家賃・共益費', amount: 320000 },
+        { id: 'fc-2', name: '水道光熱費', amount: 140000 },
+        { id: 'fc-3', name: '広告宣伝費（グルメサイト・SNS）', amount: 65000 },
+        { id: 'fc-4', name: '消耗品・雑費・リネン', amount: 55000 },
+        { id: 'fc-5', name: '通信費・POS・システム料', amount: 30000 },
+        { id: 'fc-6', name: 'リース料・減価償却費', amount: 40000 }
+      ],
+      months: {} // { "2026-12": { "1": { budget, sales, labor, customers, actualPurchase }, ... } }
+    };
+
+    let appState = null;
+    let currentYear = new Date().getFullYear();
+    let currentMonth = new Date().getMonth() + 1; // 1-12
+    let salesChart = null;
+    let flChart = null;
+
+    // ====== 初期化・保存 ======
+    function getMonthKey(y = currentYear, m = currentMonth) {
+      return `${y}-${String(m).padStart(2, '0')}`;
+    }
+
+    function getDaysInMonth(y = currentYear, m = currentMonth) {
+      return new Date(y, m, 0).getDate();
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_PROFIT);
+        if (raw) {
+          appState = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), JSON.parse(raw));
+          if (!appState.chefCostSync) appState.chefCostSync = JSON.parse(JSON.stringify(DEFAULT_STATE.chefCostSync));
+          if (!appState.shiftCraftSync) appState.shiftCraftSync = JSON.parse(JSON.stringify(DEFAULT_STATE.shiftCraftSync));
+          if (!Array.isArray(appState.fixedCosts)) appState.fixedCosts = JSON.parse(JSON.stringify(DEFAULT_STATE.fixedCosts));
+          if (!appState.months) appState.months = {};
+        } else {
+          appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+          seedInitialDemoMonth(getMonthKey());
+        }
+      } catch (e) {
+        appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      }
+      ensureMonthExists(getMonthKey());
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY_PROFIT, JSON.stringify(appState));
+      } catch (e) {
+        console.warn('保存エラー:', e);
+      }
+    }
+
+    function ensureMonthExists(mKey) {
+      const [y, m] = mKey.split('-').map(Number);
+      const days = getDaysInMonth(y, m);
+      if (!appState.months[mKey]) appState.months[mKey] = {};
+      for (let d = 1; d <= days; d++) {
+        if (!appState.months[mKey][d]) {
+          appState.months[mKey][d] = { budget: 0, sales: null, labor: 0, customers: null, actualPurchase: null };
+        }
+      }
+    }
+
+    // 初回起動時に分かりやすいサンプルを15日分だけセット
+    function seedInitialDemoMonth(mKey) {
+      const [y, m] = mKey.split('-').map(Number);
+      const days = getDaysInMonth(y, m);
+      appState.months[mKey] = {};
+      const today = new Date();
+      const fillUntil = (y === today.getFullYear() && m === today.getMonth() + 1) ? Math.min(today.getDate(), days) : 15;
+
+      for (let d = 1; d <= days; d++) {
+        const dow = new Date(y, m - 1, d).getDay();
+        const isWeekend = (dow === 5 || dow === 6);
+        const isSun = (dow === 0);
+        const budget = isWeekend ? 160000 : (isSun ? 130000 : 100000);
+        const labor = isWeekend ? 44000 : (isSun ? 36000 : 29000);
+        let sales = null, customers = null, actualPurchase = null;
+
+        if (d <= fillUntil) {
+          const factor = 0.88 + ((d * 17) % 28) / 100; // 0.88〜1.15の自然なブレ
+          sales = Math.round((budget * factor) / 100) * 100;
+          customers = Math.max(10, Math.round(sales / (3400 + ((d * 13) % 600))));
+          if (d % 3 === 1) actualPurchase = Math.round((sales * 0.305 * 3) / 100) * 100;
+        }
+        appState.months[mKey][d] = { budget, sales, labor, customers, actualPurchase };
+      }
+    }
+
+    // ====== コア計算ユーティリティ ======
+    function getActiveCostRate() {
+      if (appState.costRateMode === 'weighted') return Number(appState.chefCostSync.weightedRate) || 30.0;
+      if (appState.costRateMode === 'simple') return Number(appState.chefCostSync.simpleRate) || 30.0;
+      return Number(appState.manualCostRate) || 30.0;
+    }
+
+    function getTotalFixedCost() {
+      return appState.fixedCosts.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    }
+
+    function getDailySalariedAddon(daysInMonth) {
+      const mSalary = Number(appState.shiftCraftSync.monthlySalariedLabor) || 0;
+      return mSalary > 0 ? Math.round(mSalary / daysInMonth) : 0;
+    }
+
+    function calculateMonthMetrics(mKey = getMonthKey()) {
+      ensureMonthExists(mKey);
+      const [y, m] = mKey.split('-').map(Number);
+      const days = getDaysInMonth(y, m);
+      const data = appState.months[mKey];
+      const costRate = getActiveCostRate();
+      const totalFixed = getTotalFixedCost();
+      const dailyFixed = totalFixed / days;
+      const dailySalaried = getDailySalariedAddon(days);
+
+      let totalBudget = 0;
+      let elapsedBudget = 0;
+      let totalSales = 0;
+      let totalTheoCost = 0;
+      let totalActualPurchase = 0;
+      let actualPurchaseDays = 0;
+      let totalLaborActualDays = 0;
+      let totalLaborMonth = 0;
+      let totalCustomers = 0;
+      let customerDays = 0;
+      let salesEnteredDays = 0;
+      let lastEnteredDay = 0;
+
+      const dailyList = [];
+
+      for (let d = 1; d <= days; d++) {
+        const row = data[d];
+        const budget = Number(row.budget) || 0;
+        const hasSales = row.sales !== null && row.sales !== '' && !isNaN(Number(row.sales));
+        const sales = hasSales ? Number(row.sales) : 0;
+        const labor = (Number(row.labor) || 0) + dailySalaried;
+        const hasCust = row.customers !== null && row.customers !== '' && Number(row.customers) > 0;
+        const customers = hasCust ? Number(row.customers) : 0;
+        const hasPurch = row.actualPurchase !== null && row.actualPurchase !== '' && !isNaN(Number(row.actualPurchase));
+        const actualPurchase = hasPurch ? Number(row.actualPurchase) : 0;
+
+        totalBudget += budget;
+        totalLaborMonth += labor;
+
+        const theoCost = hasSales ? Math.round(sales * (costRate / 100)) : 0;
+        const baseForRate = hasSales ? sales : budget;
+        const laborRate = baseForRate > 0 ? (labor / baseForRate) * 100 : 0;
+        const flRate = hasSales ? (sales > 0 ? ((theoCost + labor) / sales) * 100 : 0) : (budget > 0 ? (costRate + laborRate) : 0);
+        const dailyProfit = hasSales ? Math.round(sales - theoCost - labor - dailyFixed) : null;
+        const avgSpend = (hasSales && hasCust) ? Math.round(sales / customers) : null;
+
+        if (hasSales) {
+          salesEnteredDays++;
+          lastEnteredDay = d;
+          totalSales += sales;
+          elapsedBudget += budget;
+          totalTheoCost += theoCost;
+          totalLaborActualDays += labor;
+        }
+        if (hasCust) {
+          totalCustomers += customers;
+          customerDays++;
+        }
+        if (hasPurch) {
+          totalActualPurchase += actualPurchase;
+          actualPurchaseDays++;
+        }
+
+        dailyList.push({
+          day: d,
+          dow: new Date(y, m - 1, d).getDay(),
+          budget, hasSales, sales, theoCost, labor, rawLabor: Number(row.labor) || 0,
+          flRate, hasCust, customers, avgSpend, hasPurch, actualPurchase, dailyProfit
+        });
+      }
+
+      const budgetAchRate = totalBudget > 0 ? (totalSales / totalBudget) * 100 : 0;
+      const actualCostRate = totalSales > 0 ? (totalTheoCost / totalSales) * 100 : costRate;
+      const actualLaborRate = totalSales > 0 ? (totalLaborActualDays / totalSales) * 100 : 0;
+      const actualFlRate = totalSales > 0 ? ((totalTheoCost + totalLaborActualDays) / totalSales) * 100 : 0;
+
+      // 月末着地予測（入力済み日数のペース＋残り予算ベース、入力0日なら予算ベース）
+      let salesForecast = totalBudget;
+      if (salesEnteredDays > 0) {
+        const paceRatio = elapsedBudget > 0 ? (totalSales / elapsedBudget) : 1;
+        const remainingBudget = Math.max(0, totalBudget - elapsedBudget);
+        salesForecast = remainingBudget > 0
+          ? Math.round(totalSales + remainingBudget * paceRatio)
+          : Math.round((totalSales / salesEnteredDays) * days);
+      }
+
+      const forecastTheoCost = Math.round(salesForecast * (costRate / 100));
+      const forecastProfit = Math.round(salesForecast - forecastTheoCost - totalLaborMonth - totalFixed);
+      const forecastProfitRate = salesForecast > 0 ? (forecastProfit / salesForecast) * 100 : 0;
+
+      // 現在までの経過利益（経過日割り固定費差し引き）
+      const elapsedFixed = Math.round(dailyFixed * salesEnteredDays);
+      const currentProfit = Math.round(totalSales - totalTheoCost - totalLaborActualDays - elapsedFixed);
+
+      // 損益分岐点（BEP）：(月間固定費 + 月間人件費計) / (1 - 原価率)
+      const marginRate = Math.max(0.01, 1 - (costRate / 100));
+      const totalFixedAndLabor = totalFixed + totalLaborMonth;
+      const bepSales = Math.round(totalFixedAndLabor / marginRate);
+      const bepDiff = bepSales - totalSales;
+      const bepPercent = bepSales > 0 ? (totalSales / bepSales) * 100 : 0;
+      const remainingDays = Math.max(1, days - lastEnteredDay);
+      const dailyNeededForBep = bepDiff > 0 ? Math.ceil(bepDiff / remainingDays) : 0;
+
+      return {
+        days, costRate, totalFixed, dailyFixed, dailySalaried,
+        totalBudget, elapsedBudget, totalSales, budgetAchRate,
+        totalTheoCost, actualCostRate,
+        totalActualPurchase, actualPurchaseDays,
+        totalLaborActualDays, totalLaborMonth, actualLaborRate, actualFlRate,
+        salesForecast, forecastProfit, forecastProfitRate, currentProfit,
+        totalFixedAndLabor, marginRate: marginRate * 100, bepSales, bepDiff, bepPercent, dailyNeededForBep,
+        totalCustomers, customerDays, salesEnteredDays, dailyList
+      };
+    }
+
+    // ====== UI更新・レンダリング ======
+    function renderAll() {
+      document.getElementById('current-month-label').textContent = `${currentYear}年${currentMonth}月`;
+      const metrics = calculateMonthMetrics();
+      renderStatusBar(metrics);
+      renderDashboard(metrics);
+      renderDailyTable(metrics);
+      renderSyncTab(metrics);
+      renderSettingsTab(metrics);
+    }
+
+    function renderStatusBar(m) {
+      const modeLabel = appState.costRateMode === 'weighted' ? '加重平均' : (appState.costRateMode === 'simple' ? '単純平均' : '手動');
+      document.getElementById('status-chefcost').textContent = `ChefCost AI 原価率(${modeLabel}): ${m.costRate.toFixed(1)}%`;
+      document.getElementById('status-shiftcraft').textContent = appState.shiftCraftSync.syncedAt
+        ? `ShiftCraft 人件費計: ¥${m.totalLaborMonth.toLocaleString()}`
+        : `ShiftCraft 人件費: ¥${m.totalLaborMonth.toLocaleString()} (未同期/手動)`;
+      document.getElementById('status-fixedcost').textContent = `月間固定費: ¥${m.totalFixed.toLocaleString()}`;
+    }
+
+    function renderDashboard(m) {
+      // KPI 1: 売上
+      document.getElementById('kpi-sales').textContent = m.totalSales.toLocaleString();
+      document.getElementById('kpi-budget').textContent = m.totalBudget.toLocaleString();
+      document.getElementById('kpi-sales-forecast').textContent = m.salesForecast.toLocaleString();
+      const bBadge = document.getElementById('kpi-budget-badge');
+      bBadge.textContent = `達成率 ${m.budgetAchRate.toFixed(1)}%`;
+      bBadge.className = m.budgetAchRate >= 100
+        ? 'text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800'
+        : 'text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700';
+
+      // KPI 2: 原価率
+      document.getElementById('kpi-cost-rate').textContent = m.actualCostRate.toFixed(1);
+      document.getElementById('kpi-theo-cost').textContent = m.totalTheoCost.toLocaleString();
+      document.getElementById('kpi-actual-purch').textContent = m.totalActualPurchase.toLocaleString();
+      const cBadge = document.getElementById('kpi-cost-badge');
+      if (m.actualCostRate <= appState.targetCostRate) {
+        cBadge.textContent = '適正'; cBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800';
+      } else {
+        cBadge.textContent = '基準超過'; cBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-800';
+      }
+
+      // KPI 3: 人件費率
+      document.getElementById('kpi-labor-rate').textContent = m.actualLaborRate.toFixed(1);
+      document.getElementById('kpi-labor-actual').textContent = m.totalLaborActualDays.toLocaleString();
+      document.getElementById('kpi-labor-month').textContent = m.totalLaborMonth.toLocaleString();
+      const lBadge = document.getElementById('kpi-labor-badge');
+      if (m.actualLaborRate <= appState.targetLaborRate) {
+        lBadge.textContent = '適正'; lBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800';
+      } else {
+        lBadge.textContent = '基準超過'; lBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-800';
+      }
+
+      // KPI 4: FL比率
+      document.getElementById('kpi-fl-rate').textContent = m.actualFlRate.toFixed(1);
+      document.getElementById('kpi-fl-target').textContent = Number(appState.targetFlRate).toFixed(1);
+      document.getElementById('kpi-fl-cost').textContent = (m.totalTheoCost + m.totalLaborActualDays).toLocaleString();
+      const flCard = document.getElementById('kpi-fl-card');
+      const flBadge = document.getElementById('kpi-fl-badge');
+      const flWrap = document.getElementById('kpi-fl-rate-wrap');
+      if (m.totalSales === 0) {
+        flCard.className = 'bg-white p-4 rounded-xl shadow-sm border-2 border-slate-200 flex flex-col justify-between';
+        flBadge.textContent = '未入力'; flBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600';
+        flWrap.className = 'text-2xl font-bold mt-1 font-mono text-slate-400';
+      } else if (m.actualFlRate <= appState.targetFlRate) {
+        flCard.className = 'bg-white p-4 rounded-xl shadow-sm border-2 border-emerald-400 flex flex-col justify-between';
+        flBadge.textContent = '良好 (黒字体質)'; flBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800';
+        flWrap.className = 'text-2xl font-bold mt-1 font-mono text-emerald-700';
+      } else if (m.actualFlRate <= Number(appState.targetFlRate) + 5) {
+        flCard.className = 'bg-white p-4 rounded-xl shadow-sm border-2 border-amber-400 flex flex-col justify-between';
+        flBadge.textContent = '要注意'; flBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800';
+        flWrap.className = 'text-2xl font-bold mt-1 font-mono text-amber-600';
+      } else {
+        flCard.className = 'bg-white p-4 rounded-xl shadow-sm border-2 border-rose-400 flex flex-col justify-between';
+        flBadge.textContent = '危険 (要改善)'; flBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-800';
+        flWrap.className = 'text-2xl font-bold mt-1 font-mono text-rose-600';
+      }
+
+      // KPI 5: 営業利益
+      document.getElementById('kpi-profit-forecast').textContent = m.forecastProfit.toLocaleString();
+      document.getElementById('kpi-profit-current').textContent = m.currentProfit.toLocaleString();
+      document.getElementById('kpi-profit-rate').textContent = m.forecastProfitRate.toFixed(1);
+      const pWrap = document.getElementById('kpi-profit-forecast-wrap');
+      const pBadge = document.getElementById('kpi-profit-badge');
+      if (m.forecastProfit >= 0) {
+        pWrap.className = 'text-2xl font-bold mt-1 font-mono text-emerald-400';
+        pBadge.textContent = '黒字見込'; pBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300';
+      } else {
+        pWrap.className = 'text-2xl font-bold mt-1 font-mono text-rose-400';
+        pBadge.textContent = '赤字警戒'; pBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300';
+      }
+
+      // 損益分岐点（BEP）
+      document.getElementById('bep-current-sales').textContent = m.totalSales.toLocaleString();
+      document.getElementById('bep-target-sales').textContent = m.bepSales.toLocaleString();
+      document.getElementById('bep-percent').textContent = m.bepPercent.toFixed(1);
+      document.getElementById('bep-total-fixed').textContent = m.totalFixedAndLabor.toLocaleString();
+      document.getElementById('bep-margin-rate').textContent = m.marginRate.toFixed(1);
+      document.getElementById('bep-daily-needed').textContent = m.dailyNeededForBep.toLocaleString();
+      document.getElementById('bep-progress-bar').style.width = `${Math.min(100, m.bepPercent)}%`;
+
+      const bepPill = document.getElementById('bep-status-pill');
+      if (m.bepDiff <= 0 && m.bepSales > 0) {
+        bepPill.textContent = `黒字圏突破 (+¥${Math.abs(m.bepDiff).toLocaleString()})`;
+        bepPill.className = 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800';
+      } else {
+        bepPill.textContent = `黒字ラインまで あと ¥${Math.max(0, m.bepDiff).toLocaleString()}`;
+        bepPill.className = 'text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-800';
+      }
+
+      // 客数・客単価
+      document.getElementById('cust-days').textContent = m.customerDays;
+      document.getElementById('cust-total').textContent = m.totalCustomers.toLocaleString();
+      const salesWithCust = m.dailyList.filter(r => r.hasSales && r.hasCust).reduce((s, r) => s + r.sales, 0);
+      const avgSpend = m.totalCustomers > 0 ? Math.round(salesWithCust / m.totalCustomers) : 0;
+      const avgDayCust = m.customerDays > 0 ? (m.totalCustomers / m.customerDays).toFixed(1) : '0';
+      document.getElementById('cust-avg-spend').textContent = avgSpend.toLocaleString();
+      document.getElementById('cust-avg-day').textContent = avgDayCust;
+
+      // ロスチェック
+      document.getElementById('loss-theo').textContent = m.totalTheoCost.toLocaleString();
+      document.getElementById('loss-actual').textContent = m.totalActualPurchase.toLocaleString();
+      const diffEl = document.getElementById('loss-diff');
+      const lossBadge = document.getElementById('loss-badge');
+      if (m.actualPurchaseDays === 0) {
+        diffEl.textContent = '-';
+        diffEl.className = 'text-sm font-bold font-mono text-slate-400';
+        lossBadge.textContent = '実仕入未入力';
+        lossBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-500';
+      } else {
+        const diff = m.totalActualPurchase - m.totalTheoCost;
+        diffEl.textContent = (diff >= 0 ? '+¥' : '-¥') + Math.abs(diff).toLocaleString();
+        if (diff > m.totalTheoCost * 0.05) {
+          diffEl.className = 'text-sm font-bold font-mono text-rose-600';
+          lossBadge.textContent = '仕入超過・ロス注意';
+          lossBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-700';
+        } else {
+          diffEl.className = 'text-sm font-bold font-mono text-emerald-700';
+          lossBadge.textContent = '適正範囲';
+          lossBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800';
+        }
+      }
+
+      renderCharts(m);
+    }
+
+    function renderCharts(m) {
+      const labels = m.dailyList.map(r => `${r.day}日`);
+      const salesData = m.dailyList.map(r => r.hasSales ? r.sales : null);
+      const budgetData = m.dailyList.map(r => r.budget);
+      const flData = m.dailyList.map(r => r.hasSales && r.sales > 0 ? Number(r.flRate.toFixed(1)) : null);
+      const targetFlData = m.dailyList.map(() => Number(appState.targetFlRate));
+
+      const ctx1 = document.getElementById('chart-sales').getContext('2d');
+      if (salesChart) salesChart.destroy();
+      salesChart = new Chart(ctx1, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: '実績売上', data: salesData, backgroundColor: 'rgba(16, 185, 129, 0.75)', borderRadius: 4, order: 2 },
+            { label: '売上予算', data: budgetData, type: 'line', borderColor: '#f59e0b', backgroundColor: 'transparent', borderWidth: 2, pointRadius: 2, tension: 0.2, order: 1 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } } },
+          scales: { y: { beginAtZero: true, ticks: { callback: v => '¥' + (v / 10000) + '万' } } }
+        }
+      });
+
+      const ctx2 = document.getElementById('chart-fl').getContext('2d');
+      if (flChart) flChart.destroy();
+      flChart = new Chart(ctx2, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            { label: '実績FL比率 (%)', data: flData, borderColor: '#6366f1', backgroundColor: 'rgba(99, 102, 241, 0.12)', fill: true, borderWidth: 2, tension: 0.25, spanGaps: true },
+            { label: '目標上限 (%)', data: targetFlData, borderColor: '#ef4444', borderDash: [5, 5], borderWidth: 1.5, pointRadius: 0 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } } },
+          scales: { y: { suggestedMin: 40, suggestedMax: 80, ticks: { callback: v => v + '%' } } }
+        }
+      });
+    }
+
+    // ====== 日別売上入力テーブル ======
+    const DOW_NAMES = ['日', '月', '火', '水', '木', '金', '土'];
+
+    function renderDailyTable(m) {
+      const tbody = document.getElementById('daily-table-body');
+      const showOpt = document.getElementById('toggle-optional-cols').checked;
+      tbody.innerHTML = '';
+
+      m.dailyList.forEach(r => {
+        const dowClass = r.dow === 0 ? 'text-rose-600 bg-rose-50/40' : (r.dow === 6 ? 'text-sky-600 bg-sky-50/40' : 'text-slate-700');
+        const ach = (r.hasSales && r.budget > 0) ? ((r.sales / r.budget) * 100).toFixed(0) + '%' : '-';
+        const achColor = (r.hasSales && r.budget > 0) ? (r.sales >= r.budget ? 'text-emerald-700 font-bold' : 'text-rose-600') : 'text-slate-400';
+
+        let flBadgeClass = 'bg-slate-100 text-slate-500';
+        if (r.hasSales && r.sales > 0) {
+          if (r.flRate <= appState.targetFlRate) flBadgeClass = 'bg-emerald-100 text-emerald-800';
+          else if (r.flRate <= Number(appState.targetFlRate) + 5) flBadgeClass = 'bg-amber-100 text-amber-800';
+          else flBadgeClass = 'bg-rose-100 text-rose-800';
+        }
+
+        const profitStr = r.dailyProfit !== null ? ((r.dailyProfit >= 0 ? '+¥' : '-¥') + Math.abs(r.dailyProfit).toLocaleString()) : '-';
+        const profitColor = r.dailyProfit === null ? 'text-slate-400' : (r.dailyProfit >= 0 ? 'text-emerald-700 font-bold' : 'text-rose-600 font-bold');
+
+        const tr = document.createElement('tr');
+        tr.id = `daily-row-${r.day}`;
+        tr.className = 'hover:bg-slate-50 transition';
+        tr.innerHTML = `
+          <td class="py-1.5 px-2.5 font-bold whitespace-nowrap sticky left-0 bg-white border-r border-slate-100 ${dowClass}">
+            ${currentMonth}/${r.day} <span class="text-[10px]">(${DOW_NAMES[r.dow]})</span>
+          </td>
+          <td class="py-1.5 px-1.5 text-right whitespace-nowrap">
+            <input type="number" value="${r.budget || ''}" placeholder="0" onchange="updateDailyField(${r.day}, 'budget', this.value)"
+              class="w-20 text-right font-mono border border-slate-200 rounded px-1.5 py-1 bg-slate-50 focus:bg-white focus:border-emerald-500 focus:outline-none">
+          </td>
+          <td class="py-1.5 px-1.5 text-right whitespace-nowrap bg-emerald-50/40">
+            <input type="number" value="${r.hasSales ? r.sales : ''}" placeholder="売上入力" onchange="updateDailyField(${r.day}, 'sales', this.value)"
+              class="w-24 text-right font-mono font-bold text-slate-900 border-2 border-emerald-400 rounded px-1.5 py-1 bg-white focus:border-emerald-600 focus:outline-none">
+          </td>
+          <td class="py-1.5 px-2 text-right font-mono ${achColor}" id="cell-ach-${r.day}">${ach}</td>
+          <td class="py-1.5 px-2 text-right font-mono text-slate-700" id="cell-cost-${r.day}">${r.hasSales ? '¥' + r.theoCost.toLocaleString() : '-'}</td>
+          <td class="py-1.5 px-1.5 text-right whitespace-nowrap">
+            <input type="number" value="${r.rawLabor || ''}" placeholder="0" onchange="updateDailyField(${r.day}, 'labor', this.value)"
+              title="社員日割り(+¥${m.dailySalaried.toLocaleString()})は自動加算されます"
+              class="w-20 text-right font-mono border border-slate-200 rounded px-1.5 py-1 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:outline-none">
+          </td>
+          <td class="py-1.5 px-2 text-center whitespace-nowrap">
+            <span id="cell-fl-${r.day}" class="inline-block px-2 py-0.5 rounded font-mono font-bold text-[11px] ${flBadgeClass}">
+              ${r.hasSales && r.sales > 0 ? r.flRate.toFixed(1) + '%' : (r.budget > 0 ? '予' + r.flRate.toFixed(0) + '%' : '-')}
+            </span>
+          </td>
+          <td class="py-1.5 px-1.5 text-right whitespace-nowrap opt-col ${showOpt ? '' : 'hidden'}">
+            <input type="number" value="${r.hasCust ? r.customers : ''}" placeholder="人" onchange="updateDailyField(${r.day}, 'customers', this.value)"
+              class="w-16 text-right font-mono border border-slate-200 rounded px-1.5 py-1 bg-white focus:border-sky-500 focus:outline-none">
+          </td>
+          <td class="py-1.5 px-2 text-right font-mono text-sky-700 opt-col ${showOpt ? '' : 'hidden'}" id="cell-spend-${r.day}">
+            ${r.avgSpend ? '¥' + r.avgSpend.toLocaleString() : '-'}
+          </td>
+          <td class="py-1.5 px-1.5 text-right whitespace-nowrap opt-col ${showOpt ? '' : 'hidden'}">
+            <input type="number" value="${r.hasPurch ? r.actualPurchase : ''}" placeholder="実仕入" onchange="updateDailyField(${r.day}, 'actualPurchase', this.value)"
+              class="w-20 text-right font-mono border border-slate-200 rounded px-1.5 py-1 bg-white focus:border-rose-400 focus:outline-none">
+          </td>
+          <td class="py-1.5 px-2 text-right font-mono whitespace-nowrap ${profitColor}" id="cell-profit-${r.day}">${profitStr}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      const salesWithCust = m.dailyList.filter(r => r.hasSales && r.hasCust).reduce((s, r) => s + r.sales, 0);
+      const totalAvgSpend = m.totalCustomers > 0 ? '¥' + Math.round(salesWithCust / m.totalCustomers).toLocaleString() : '-';
+
+      document.getElementById('daily-table-foot').innerHTML = `
+        <tr>
+          <td class="py-2.5 px-2.5 sticky left-0 bg-slate-100">月間合計</td>
+          <td class="py-2.5 px-2 text-right font-mono">¥${m.totalBudget.toLocaleString()}</td>
+          <td class="py-2.5 px-2 text-right font-mono text-emerald-800">¥${m.totalSales.toLocaleString()}</td>
+          <td class="py-2.5 px-2 text-right font-mono">${m.budgetAchRate.toFixed(1)}%</td>
+          <td class="py-2.5 px-2 text-right font-mono">¥${m.totalTheoCost.toLocaleString()}</td>
+          <td class="py-2.5 px-2 text-right font-mono">¥${m.totalLaborMonth.toLocaleString()}</td>
+          <td class="py-2.5 px-2 text-center font-mono">${m.actualFlRate.toFixed(1)}%</td>
+          <td class="py-2.5 px-2 text-right font-mono opt-col ${showOpt ? '' : 'hidden'}">${m.totalCustomers.toLocaleString()}人</td>
+          <td class="py-2.5 px-2 text-right font-mono opt-col ${showOpt ? '' : 'hidden'}">${totalAvgSpend}</td>
+          <td class="py-2.5 px-2 text-right font-mono opt-col ${showOpt ? '' : 'hidden'}">¥${m.totalActualPurchase.toLocaleString()}</td>
+          <td class="py-2.5 px-2 text-right font-mono ${m.currentProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}">
+            ${m.currentProfit >= 0 ? '+¥' : '-¥'}${Math.abs(m.currentProfit).toLocaleString()}
+          </td>
+        </tr>
+      `;
+    }
+
+    function updateDailyField(day, field, rawVal) {
+      const mKey = getMonthKey();
+      ensureMonthExists(mKey);
+      if (rawVal === '' || rawVal === null) {
+        appState.months[mKey][day][field] = (field === 'budget' || field === 'labor') ? 0 : null;
+      } else {
+        appState.months[mKey][day][field] = Math.max(0, Number(rawVal) || 0);
+      }
+      saveState();
+      renderAll();
+    }
+
+    function toggleOptionalColumns() {
+      const show = document.getElementById('toggle-optional-cols').checked;
+      document.querySelectorAll('.opt-col').forEach(el => el.classList.toggle('hidden', !show));
+    }
+
+    // ====== データ連携（ChefCost AI & ShiftCraft） ======
+    function renderSyncTab(m) {
+      document.getElementById('sync-chef-weighted').textContent = Number(appState.chefCostSync.weightedRate).toFixed(1);
+      document.getElementById('sync-chef-simple').textContent = Number(appState.chefCostSync.simpleRate).toFixed(1);
+      document.getElementById('sync-chef-count').textContent = appState.chefCostSync.menuCount || 0;
+      document.getElementById('sync-chef-time').textContent = appState.chefCostSync.syncedAt ? `最終同期: ${appState.chefCostSync.syncedAt}` : '未同期（初期値30.0%）';
+
+      document.querySelectorAll('input[name="costRateMode"]').forEach(r => r.checked = (r.value === appState.costRateMode));
+      document.getElementById('manual-cost-rate-input').value = appState.manualCostRate;
+
+      document.getElementById('sync-shift-labor').textContent = m.totalLaborMonth.toLocaleString();
+      document.getElementById('sync-shift-budget').textContent = m.totalBudget.toLocaleString();
+      document.getElementById('sync-shift-time').textContent = appState.shiftCraftSync.syncedAt ? `最終同期: ${appState.shiftCraftSync.syncedAt}` : '未同期';
+      document.getElementById('monthly-salaried-labor').value = appState.shiftCraftSync.monthlySalariedLabor || 0;
+    }
+
+    function calcChefCostRates(ingredientsMaster, savedRecipes) {
+      const menus = (savedRecipes || []).filter(r => r.type === 'menu' && Number(r.sellingPrice) > 0);
+      if (menus.length === 0) return null;
+
+      let sumCost = 0, sumPrice = 0, sumRate = 0;
+      menus.forEach(rec => {
+        let recCost = Number(rec.totalCost) || 0;
+        if (Array.isArray(ingredientsMaster) && ingredientsMaster.length > 0 && Array.isArray(rec.items)) {
+          let dynCost = 0;
+          rec.items.forEach(it => {
+            const ing = ingredientsMaster.find(m => m.id === it.ingId);
+            if (!ing) return;
+            const pkg = Number(ing.packageGrams), price = Number(ing.packagePrice);
+            if (pkg > 0 && price > 0) {
+              const y = Math.max(1, Math.min(100, Number(it.customYield ?? ing.yieldRate) || 100));
+              dynCost += (price / pkg) / (y / 100) * (Number(it.usedGrams) || 0);
+            }
+          });
+          if (dynCost > 0) recCost = Math.round(dynCost);
+        }
+        sumCost += recCost;
+        sumPrice += Number(rec.sellingPrice);
+        sumRate += (recCost / Number(rec.sellingPrice)) * 100;
+      });
+
+      return {
+        weightedRate: sumPrice > 0 ? Number(((sumCost / sumPrice) * 100).toFixed(1)) : 30.0,
+        simpleRate: Number((sumRate / menus.length).toFixed(1)),
+        menuCount: menus.length
+      };
+    }
+
+    function syncFromChefCostLocal(silent = false) {
+      try {
+        const rawRec = localStorage.getItem(CHEFCOST_REC_KEY);
+        const rawIng = localStorage.getItem(CHEFCOST_ING_KEY);
+        if (!rawRec) {
+          if (!silent) alert('同じブラウザ内にChefCost AIのデータが見つかりませんでした。\n別URL・別端末の場合は「ChefCost JSONを読込」をご利用ください。');
+          return false;
+        }
+        const res = calcChefCostRates(rawIng ? JSON.parse(rawIng) : [], JSON.parse(rawRec));
+        if (!res) {
+          if (!silent) alert('ChefCost AIに販売価格付きのグランドメニューが見つかりませんでした。');
+          return false;
+        }
+        appState.chefCostSync = { ...res, syncedAt: new Date().toLocaleString('ja-JP') };
+        saveState();
+        renderAll();
+        if (!silent) alert(`ChefCost AIから原価率を自動引用しました！\n対象メニュー: ${res.menuCount}品 / 加重平均: ${res.weightedRate}%`);
+        return true;
+      } catch (e) {
+        if (!silent) alert('ChefCost AIデータの解析に失敗しました。');
+        return false;
+      }
+    }
+
+    function importChefCostJson(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const data = JSON.parse(e.target.result);
+          const res = calcChefCostRates(data.ingredientsMaster || [], data.savedRecipes || []);
+          if (!res) { alert('有効なChefCost AIのレシピデータが含まれていません。'); return; }
+          appState.chefCostSync = { ...res, syncedAt: new Date().toLocaleString('ja-JP') };
+          saveState();
+          renderAll();
+          alert(`ChefCost AIのJSONを取り込みました！\n加重平均原価率: ${res.weightedRate}%（${res.menuCount}品目）`);
+        } catch (err) { alert('JSONの読み込みに失敗しました。'); }
+      };
+      reader.readAsText(file);
+    }
+
+    // ShiftCraftデータ汎用パーサー（localStorage / JSON共通）
+    function applyShiftCraftPayload(payload) {
+      const mKey = getMonthKey();
+      ensureMonthExists(mKey);
+      const days = getDaysInMonth();
+      let updatedCount = 0;
+
+      // 形式1: 日別予算・人件費マップ（salesTargets / dailyBudgets / dailyLabor等）
+      const budgets = payload.salesTargets || payload.dailyBudgets || payload.budgets || {};
+      const labors = payload.dailyLabor || payload.dailyCosts || payload.laborCosts || {};
+
+      for (let d = 1; d <= days; d++) {
+        const dateKey = `${mKey}-${String(d).padStart(2, '0')}`;
+        const bVal = budgets[dateKey] ?? budgets[d] ?? budgets[String(d)];
+        const lVal = labors[dateKey] ?? labors[d] ?? labors[String(d)];
+        if (bVal !== undefined && !isNaN(Number(bVal))) {
+          appState.months[mKey][d].budget = Math.round(Number(bVal));
+          updatedCount++;
+        }
+        if (lVal !== undefined && !isNaN(Number(lVal))) {
+          appState.months[mKey][d].labor = Math.round(Number(lVal));
+          updatedCount++;
+        }
+      }
+
+      // 形式2: スタッフ＋シフト配列から日別人件費を自動集計
+      if (Array.isArray(payload.staff) && payload.shifts) {
+        const staffMap = {};
+        let salariedTotal = 0;
+        payload.staff.forEach(s => {
+          staffMap[s.id] = s;
+          if (s.type === 'employee' || s.employmentType === '社員' || Number(s.monthlySalary) > 0) {
+            salariedTotal += (Number(s.monthlySalary) || 0) + (Number(s.monthlyTransport) || 0);
+          }
+        });
+        if (salariedTotal > 0) appState.shiftCraftSync.monthlySalariedLabor = salariedTotal;
+
+        for (let d = 1; d <= days; d++) {
+          const dateKey = `${mKey}-${String(d).padStart(2, '0')}`;
+          const dayShifts = Array.isArray(payload.shifts)
+            ? payload.shifts.filter(sh => sh.date === dateKey || Number(sh.day) === d)
+            : (payload.shifts[dateKey] || payload.shifts[d] || []);
+
+          if (Array.isArray(dayShifts) && dayShifts.length > 0) {
+            let dayCost = 0;
+            dayShifts.forEach(sh => {
+              const st = staffMap[sh.staffId] || {};
+              const wage = Number(sh.hourlyWage ?? st.hourlyWage ?? st.wage) || 0;
+              const hours = Number(sh.hours ?? sh.workHours) || 0;
+              const trans = Number(sh.transport ?? st.dailyTransport ?? st.transport) || 0;
+              dayCost += (wage * hours) + trans;
+            });
+            if (dayCost > 0) {
+              appState.months[mKey][d].labor = Math.round(dayCost);
+              updatedCount++;
+            }
+          }
+        }
+      }
+
+      if (updatedCount > 0) {
+        appState.shiftCraftSync.syncedAt = new Date().toLocaleString('ja-JP');
+        saveState();
+        renderAll();
+      }
+      return updatedCount;
+    }
+
+    function syncFromShiftCraftLocal(silent = false) {
+      let foundKey = null;
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.toLowerCase().includes('shiftcraft')) { foundKey = k; break; }
+      }
+      if (!foundKey) {
+        if (!silent) alert('同じブラウザ内にShiftCraftのデータが見つかりませんでした。\nShiftCraftから書き出したJSONファイルを読み込むか、日別テーブルで直接入力してください。');
+        return false;
+      }
+      try {
+        const payload = JSON.parse(localStorage.getItem(foundKey));
+        const cnt = applyShiftCraftPayload(payload);
+        if (!silent) alert(cnt > 0 ? `ShiftCraftから${cnt}件の予算・人件費データを自動引用しました！` : 'ShiftCraftデータ内に今月分の日別シフトが見つかりませんでした。');
+        return cnt > 0;
+      } catch (e) {
+        if (!silent) alert('ShiftCraftデータの解析に失敗しました。');
+        return false;
+      }
+    }
+
+    function importShiftCraftJson(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const payload = JSON.parse(e.target.result);
+          const cnt = applyShiftCraftPayload(payload);
+          alert(cnt > 0 ? `ShiftCraftのJSONから${cnt}件のデータを反映しました！` : '該当月の人件費・予算データが見つかりませんでした。年月を確認してください。');
+        } catch (err) { alert('JSONの読み込みに失敗しました。'); }
+      };
+      reader.readAsText(file);
+    }
+
+    function quickSyncAll() {
+      const cOk = syncFromChefCostLocal(true);
+      const sOk = syncFromShiftCraftLocal(true);
+      if (cOk || sOk) {
+        alert(`自動引用が完了しました！\n・ChefCost AI: ${cOk ? '同期成功' : 'データなし'}\n・ShiftCraft: ${sOk ? '同期成功' : 'データなし'}`);
+      } else {
+        alert('同一ブラウザ内にChefCost AI / ShiftCraftの保存データが見つかりませんでした。\n「データ連携」タブからJSONファイルを読み込むか、デモデータをお試しください。');
+      }
+    }
+
+    function changeCostRateMode(mode) { appState.costRateMode = mode; saveState(); renderAll(); }
+    function updateManualCostRate(val) { appState.manualCostRate = Math.max(0, Math.min(100, Number(val) || 0)); appState.costRateMode = 'manual'; saveState(); renderAll(); }
+    function updateSalariedLabor(val) { appState.shiftCraftSync.monthlySalariedLabor = Math.max(0, Number(val) || 0); saveState(); renderAll(); }
+
+    function loadDemoMonthData() {
+      seedInitialDemoMonth(getMonthKey());
+      appState.chefCostSync = { weightedRate: 29.4, simpleRate: 30.8, menuCount: 24, syncedAt: new Date().toLocaleString('ja-JP') + ' (デモ)' };
+      appState.shiftCraftSync.syncedAt = new Date().toLocaleString('ja-JP') + ' (デモ)';
+      saveState();
+      renderAll();
+      switchTab('dashboard');
+      alert('1ヶ月分の飲食店モデルデータをセットしました！');
+    }
+
+    // ====== 固定費・設定タブ ======
+    function renderSettingsTab(m) {
+      document.getElementById('settings-fixed-total').textContent = m.totalFixed.toLocaleString();
+      document.getElementById('setting-store-name').value = appState.storeName || '';
+      document.getElementById('setting-target-cost').value = appState.targetCostRate;
+      document.getElementById('setting-target-labor').value = appState.targetLaborRate;
+      document.getElementById('setting-target-fl').value = appState.targetFlRate;
+
+      const list = document.getElementById('fixed-costs-list');
+      list.innerHTML = '';
+      appState.fixedCosts.forEach((fc, idx) => {
+        const div = document.createElement('div');
+        div.className = 'flex items-center gap-2 bg-slate-50 p-2 rounded-lg border border-slate-200 text-xs';
+        div.innerHTML = `
+          <input type="text" value="${fc.name}" onchange="updateFixedCost(${idx}, 'name', this.value)"
+            class="flex-1 font-bold text-slate-700 bg-transparent border border-transparent hover:border-slate-300 focus:bg-white focus:border-emerald-500 rounded px-2 py-1 focus:outline-none">
+          <div class="inline-flex items-center border border-slate-200 rounded bg-white px-2 py-1">
+            <span class="text-slate-400 mr-1">¥</span>
+            <input type="number" value="${fc.amount}" min="0" onchange="updateFixedCost(${idx}, 'amount', this.value)"
+              class="w-24 text-right font-mono font-bold focus:outline-none">
+          </div>
+          <button onclick="deleteFixedCost(${idx})" class="text-slate-400 hover:text-rose-600 px-1.5" title="削除">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    function updateFixedCost(idx, field, val) {
+      appState.fixedCosts[idx][field] = field === 'amount' ? Math.max(0, Number(val) || 0) : val.trim();
+      saveState(); renderAll();
+    }
+
+    function addFixedCostItem() {
+      const name = document.getElementById('new-fixed-name').value.trim();
+      const amount = Math.max(0, Number(document.getElementById('new-fixed-amount').value) || 0);
+      if (!name) { alert('固定費の項目名を入力してください。'); return; }
+      appState.fixedCosts.push({ id: 'fc-' + Date.now(), name, amount });
+      document.getElementById('new-fixed-name').value = '';
+      document.getElementById('new-fixed-amount').value = '';
+      saveState(); renderAll();
+    }
+
+    function deleteFixedCost(idx) {
+      appState.fixedCosts.splice(idx, 1);
+      saveState(); renderAll();
+    }
+
+    function updateStoreSettings() {
+      appState.storeName = document.getElementById('setting-store-name').value.trim() || '店舗名未設定';
+      appState.targetCostRate = Number(document.getElementById('setting-target-cost').value) || 30;
+      appState.targetLaborRate = Number(document.getElementById('setting-target-labor').value) || 30;
+      appState.targetFlRate = Number(document.getElementById('setting-target-fl').value) || 60;
+      saveState(); renderAll();
+    }
+
+    // ====== 予算一括配分モーダル ======
+    function openBudgetDistributeModal() { document.getElementById('budget-modal').classList.remove('hidden'); }
+    function closeBudgetModal() { document.getElementById('budget-modal').classList.add('hidden'); }
+
+    function applyBudgetDistribution() {
+      const total = Math.max(0, Number(document.getElementById('dist-monthly-budget').value) || 0);
+      const pattern = document.querySelector('input[name="distPattern"]:checked').value;
+      const mKey = getMonthKey();
+      ensureMonthExists(mKey);
+      const days = getDaysInMonth();
+
+      let weights = [];
+      for (let d = 1; d <= days; d++) {
+        if (pattern === 'even') { weights.push(1); }
+        else {
+          const dow = new Date(currentYear, currentMonth - 1, d).getDay();
+          weights.push((dow === 5 || dow === 6) ? 1.5 : (dow === 0 ? 1.25 : 1.0));
+        }
+      }
+      const sumW = weights.reduce((a, b) => a + b, 0);
+      for (let d = 1; d <= days; d++) {
+        appState.months[mKey][d].budget = Math.round(((total * weights[d - 1]) / sumW) / 1000) * 1000;
+      }
+      saveState();
+      closeBudgetModal();
+      renderAll();
+    }
+
+    // ====== ナビゲーション・月切替・バックアップ ======
+    function switchTab(tab) {
+      ['dashboard', 'daily', 'sync', 'settings'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        btn.className = (t === tab)
+          ? 'px-3 py-2 rounded-md font-medium bg-emerald-500 text-slate-900 transition'
+          : 'px-3 py-2 rounded-md font-medium text-slate-300 hover:text-white transition';
+      });
+      if (tab === 'dashboard') renderAll();
+    }
+
+    function changeMonth(delta) {
+      currentMonth += delta;
+      if (currentMonth > 12) { currentMonth = 1; currentYear++; }
+      if (currentMonth < 1) { currentMonth = 12; currentYear--; }
+      ensureMonthExists(getMonthKey());
+      renderAll();
+    }
+
+    function exportProfitCraftJson() {
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `profitcraft_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importProfitCraftJson(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (data && data.months) {
+            appState = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), data);
+            saveState(); renderAll();
+            alert('バックアップデータを復元しました！');
+          } else { alert('ファイル形式が正しくありません。'); }
+        } catch (err) { alert('JSONの読み込みに失敗しました。'); }
+      };
+      reader.readAsText(file);
+    }
+
+    function clearCurrentMonthSales() {
+      if (!confirm(`${currentYear}年${currentMonth}月の実績売上・客数・実仕入額をクリアしますか？（予算と人件費は残ります）`)) return;
+      const mKey = getMonthKey();
+      const days = getDaysInMonth();
+      for (let d = 1; d <= days; d++) {
+        appState.months[mKey][d].sales = null;
+        appState.months[mKey][d].customers = null;
+        appState.months[mKey][d].actualPurchase = null;
+      }
+      saveState(); renderAll();
+    }
+
+    function resetAllData() {
+      if (!confirm('すべての月データと固定費設定を初期状態に戻しますか？')) return;
+      localStorage.removeItem(STORAGE_KEY_PROFIT);
+      loadState(); renderAll();
+    }
+
+    // ====== A4印刷レポート ======
+    function printMonthlyReport() {
+      const m = calculateMonthMetrics();
+      const rowsHtml = m.dailyList.map(r => `
+        <tr class="border-b border-slate-300 text-[10px]">
+          <td class="py-0.5 px-1.5 font-bold">${currentMonth}/${r.day}(${DOW_NAMES[r.dow]})</td>
+          <td class="py-0.5 px-1.5 text-right font-mono">¥${r.budget.toLocaleString()}</td>
+          <td class="py-0.5 px-1.5 text-right font-mono font-bold">${r.hasSales ? '¥' + r.sales.toLocaleString() : '-'}</td>
+          <td class="py-0.5 px-1.5 text-right font-mono">${r.hasSales ? '¥' + r.theoCost.toLocaleString() : '-'}</td>
+          <td class="py-0.5 px-1.5 text-right font-mono">¥${r.labor.toLocaleString()}</td>
+          <td class="py-0.5 px-1.5 text-center font-mono">${r.hasSales && r.sales > 0 ? r.flRate.toFixed(1) + '%' : '-'}</td>
+          <td class="py-0.5 px-1.5 text-right font-mono">${r.hasCust ? r.customers + '人' : '-'}</td>
+          <td class="py-0.5 px-1.5 text-right font-mono">${r.hasPurch ? '¥' + r.actualPurchase.toLocaleString() : '-'}</td>
+          <td class="py-0.5 px-1.5 text-right font-mono font-bold">${r.dailyProfit !== null ? (r.dailyProfit >= 0 ? '+¥' : '-¥') + Math.abs(r.dailyProfit).toLocaleString() : '-'}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('print-report').innerHTML = `
+        <div class="space-y-3">
+          <div class="flex justify-between items-end border-b-2 border-slate-900 pb-2">
+            <div>
+              <span class="text-[10px] font-bold border border-slate-800 px-1.5 py-0.5">ProfitCraft 月次経営レポート</span>
+              <h1 class="text-xl font-bold mt-1">${appState.storeName} — ${currentYear}年${currentMonth}月 損益・FL実績</h1>
+            </div>
+            <div class="text-right text-[10px]">出力日: ${new Date().toLocaleDateString('ja-JP')}</div>
+          </div>
+
+          <div class="grid grid-cols-5 gap-2 text-center border border-slate-400 p-2 bg-slate-50">
+            <div><span class="text-[9px] block text-slate-500">累計売上 (達成率)</span><strong class="text-sm font-mono">¥${m.totalSales.toLocaleString()} (${m.budgetAchRate.toFixed(1)}%)</strong></div>
+            <div><span class="text-[9px] block text-slate-500">理論原価率</span><strong class="text-sm font-mono">${m.actualCostRate.toFixed(1)}%</strong></div>
+            <div><span class="text-[9px] block text-slate-500">実績人件費率</span><strong class="text-sm font-mono">${m.actualLaborRate.toFixed(1)}%</strong></div>
+            <div><span class="text-[9px] block text-slate-500">FL比率</span><strong class="text-sm font-mono">${m.actualFlRate.toFixed(1)}%</strong></div>
+            <div><span class="text-[9px] block text-slate-500">月末営業利益見込</span><strong class="text-sm font-mono">¥${m.forecastProfit.toLocaleString()}</strong></div>
+          </div>
+
+          <div class="text-[10px] flex justify-between border border-slate-300 px-3 py-1.5">
+            <span>月間固定費計: <strong>¥${m.totalFixed.toLocaleString()}</strong></span>
+            <span>月間人件費計: <strong>¥${m.totalLaborMonth.toLocaleString()}</strong></span>
+            <span>損益分岐点売上: <strong>¥${m.bepSales.toLocaleString()}</strong></span>
+            <span>黒字ライン進捗: <strong>${m.bepPercent.toFixed(1)}%</strong></span>
+          </div>
+
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b-2 border-slate-800 text-[10px] bg-slate-100">
+                <th class="py-1 px-1.5">日付</th>
+                <th class="py-1 px-1.5 text-right">売上予算</th>
+                <th class="py-1 px-1.5 text-right">実績売上</th>
+                <th class="py-1 px-1.5 text-right">理論原価</th>
+                <th class="py-1 px-1.5 text-right">人件費</th>
+                <th class="py-1 px-1.5 text-center">FL比率</th>
+                <th class="py-1 px-1.5 text-right">客数</th>
+                <th class="py-1 px-1.5 text-right">実仕入</th>
+                <th class="py-1 px-1.5 text-right">日次利益</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      `;
+      window.print();
+    }
+
+    // 起動
+    loadState();
+    renderAll();
+  </script>
+</body>
+</html>
