@@ -31,7 +31,20 @@
     }
   </style>
 </head>
-<body class="text-slate-800">
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+  <!-- ==================== シリーズ共通ツール切り替えナビ（印刷非表示） ==================== -->
+  <div class="bg-slate-950 text-slate-300 border-b border-slate-800 no-print text-xs">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-1.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 text-[11px] font-bold text-slate-400">
+        <i class="fa-solid fa-layer-group text-emerald-400"></i>
+        <span>飲食店向け経営ツールシリーズ</span>
+      </div>
+      <nav id="series-top-nav" class="flex flex-wrap items-center gap-1.5" aria-label="シリーズツール切り替え">
+        <!-- JSで描画（SERIES_TOOLSから自動生成） -->
+      </nav>
+    </div>
+  </div>
 
   <!-- ==================== HEADER ==================== -->
   <header class="bg-slate-900 text-white shadow-md no-print sticky top-0 z-30">
@@ -86,7 +99,7 @@
     </div>
   </header>
 
-  <main class="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 no-print space-y-6">
+  <main class="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 no-print space-y-6 flex-1">
 
     <!-- 連携ステータスミニバー -->
     <div class="bg-white border border-slate-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm">
@@ -365,7 +378,7 @@
               </div>
               <div>
                 <h3 class="font-bold text-slate-800">ChefCost AI（原価率データ引用）</h3>
-                <p class="text-xs text-slate-500">保存済みグランドメニュー全体の原価率を自動算出して引用</p>
+                <p class="text-xs text-slate-500">chefcost_summary_v1 / chefcost_recipes_v1 に完全対応</p>
               </div>
             </div>
             <span id="sync-chef-time" class="text-[11px] text-slate-400">未同期</span>
@@ -423,7 +436,7 @@
               </div>
               <div>
                 <h3 class="font-bold text-slate-800">ShiftCraft（人件費・日別予算引用）</h3>
-                <p class="text-xs text-slate-500">日別のシフト人件費（社員日割り込）と売上目標を引用</p>
+                <p class="text-xs text-slate-500">shiftcraft_profit_sync_v1 / shiftcraft_v4_data に完全対応</p>
               </div>
             </div>
             <span id="sync-shift-time" class="text-[11px] text-slate-400">未同期</span>
@@ -442,13 +455,13 @@
 
           <div class="bg-slate-50 p-3.5 rounded-lg border border-slate-200 space-y-2 text-xs">
             <div class="flex items-center justify-between">
-              <span class="font-bold text-slate-700">社員月額人件費（自動日割り加算・任意）：</span>
+              <span class="font-bold text-slate-700">追加の社員月額人件費（任意・日割り加算）：</span>
               <div class="inline-flex items-center border border-slate-300 rounded bg-white px-2 py-1">
                 <span class="text-slate-500 mr-1">¥</span>
                 <input type="number" id="monthly-salaried-labor" value="0" min="0" onchange="updateSalariedLabor(this.value)" class="w-24 text-right font-mono font-bold focus:outline-none">
               </div>
             </div>
-            <p class="text-[11px] text-slate-400">※ShiftCraft側のシフトに社員給与が含まれていない場合、ここに入力すると月日数で日割りして各日の人件費へ自動加算します。</p>
+            <p class="text-[11px] text-slate-400">※ShiftCraft連携データ（<code>shiftcraft_profit_sync_v1</code>）には社員の日額換算人件費がすでに含まれているため、自動引用時は二重計上防止のため自動で ¥0 に設定されます。</p>
           </div>
 
           <div class="flex flex-wrap gap-2 pt-1">
@@ -555,6 +568,20 @@
 
   </main>
 
+  <!-- ==================== シリーズ共通フッター（印刷非表示） ==================== -->
+  <footer class="bg-slate-900 text-slate-400 border-t border-slate-800 no-print mt-auto">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+      <div class="flex items-center gap-2">
+        <span class="font-bold text-white">飲食店向け経営ツールシリーズ</span>
+        <span class="text-slate-600">|</span>
+        <span class="text-[11px] text-slate-400">同ブラウザ内でデータ自動連携（localStorage共有）対応</span>
+      </div>
+      <div id="series-footer-nav" class="flex flex-wrap items-center justify-center gap-2">
+        <!-- JSで描画（SERIES_TOOLSから自動生成） -->
+      </div>
+    </div>
+  </footer>
+
   <!-- ==================== 月間予算一括配分モーダル ==================== -->
   <div id="budget-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4 no-print">
     <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200">
@@ -599,10 +626,55 @@
   <div id="print-report" class="hidden p-2 text-xs"></div>
 
   <script>
+    // ====== 0. シリーズ共通ナビ URL設定 ======
+    const SERIES_TOOLS = [
+      { id: 'chefcost',    name: 'ChefCost AI',  label: '原価・レシピ',   icon: 'fa-utensils',         url: 'https://kazu583.github.io/ChefCost-AI/',      current: false },
+      { id: 'menucraft',   name: 'MenuCraft AI', label: 'メニュー表',     icon: 'fa-book-open-reader', url: 'https://kazu583.github.io/MenuCraft-AI-PRO/', current: false },
+      { id: 'shiftcraft',  name: 'ShiftCraft',   label: 'シフト・人件費', icon: 'fa-calendar-days',    url: 'https://kazu583.github.io/ShiftCraft/',       current: false },
+      { id: 'profitcraft', name: 'ProfitCraft',  label: '予算・売上管理', icon: 'fa-chart-line',       url: 'https://kazu583.github.io/ProfitCraft/',      current: true }
+    ];
+
+    function renderSeriesNavigation() {
+      const topNav = document.getElementById('series-top-nav');
+      const footerNav = document.getElementById('series-footer-nav');
+
+      const buildLinkHtml = (tool, isFooter) => {
+        const isPlaceholder = !tool.url || tool.url.startsWith('[');
+        if (tool.current) {
+          return `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-bold ${isFooter ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40' : 'bg-emerald-500 text-slate-950'}">
+              <i class="fa-solid ${tool.icon} text-[10px]"></i>
+              <span>${tool.name}</span>
+              <span class="hidden md:inline text-[10px] opacity-80">(${tool.label})</span>
+            </span>
+          `;
+        }
+        const hrefAttr = isPlaceholder ? 'javascript:void(0)' : tool.url;
+        const clickAttr = isPlaceholder ? `onclick="alert('${tool.name} のURLが未設定です。index.html 内の SERIES_TOOLS に公開URLを設定してください。')"` : '';
+        return `
+          <a href="${hrefAttr}" ${clickAttr} class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-medium text-slate-300 hover:text-white hover:bg-slate-800 border border-transparent hover:border-slate-700 transition">
+            <i class="fa-solid ${tool.icon} text-[10px] text-slate-400"></i>
+            <span>${tool.name}</span>
+            <span class="hidden md:inline text-[10px] text-slate-400">(${tool.label})</span>
+          </a>
+        `;
+      };
+
+      if (topNav) topNav.innerHTML = SERIES_TOOLS.map(t => buildLinkHtml(t, false)).join('');
+      if (footerNav) footerNav.innerHTML = SERIES_TOOLS.map(t => buildLinkHtml(t, true)).join('');
+    }
+
     // ====== 定数・状態管理 ======
     const STORAGE_KEY_PROFIT = 'profitcraft_data_v1';
+
+    // ChefCost AI 連携キー
+    const CHEFCOST_SUMMARY_KEY = 'chefcost_summary_v1';
     const CHEFCOST_ING_KEY = 'chefcost_ingredients_v1';
     const CHEFCOST_REC_KEY = 'chefcost_recipes_v1';
+
+    // ShiftCraft 連携キー
+    const SHIFTCRAFT_SYNC_KEY = 'shiftcraft_profit_sync_v1';
+    const SHIFTCRAFT_RAW_KEY = 'shiftcraft_v4_data';
 
     const DEFAULT_STATE = {
       storeName: 'キッチン＆バル サンプル店',
@@ -685,7 +757,6 @@
       }
     }
 
-    // 初回起動時に分かりやすいサンプルを15日分だけセット
     function seedInitialDemoMonth(mKey) {
       const [y, m] = mKey.split('-').map(Number);
       const days = getDaysInMonth(y, m);
@@ -702,7 +773,7 @@
         let sales = null, customers = null, actualPurchase = null;
 
         if (d <= fillUntil) {
-          const factor = 0.88 + ((d * 17) % 28) / 100; // 0.88〜1.15の自然なブレ
+          const factor = 0.88 + ((d * 17) % 28) / 100;
           sales = Math.round((budget * factor) / 100) * 100;
           customers = Math.max(10, Math.round(sales / (3400 + ((d * 13) % 600))));
           if (d % 3 === 1) actualPurchase = Math.round((sales * 0.305 * 3) / 100) * 100;
@@ -803,7 +874,6 @@
       const actualLaborRate = totalSales > 0 ? (totalLaborActualDays / totalSales) * 100 : 0;
       const actualFlRate = totalSales > 0 ? ((totalTheoCost + totalLaborActualDays) / totalSales) * 100 : 0;
 
-      // 月末着地予測（入力済み日数のペース＋残り予算ベース、入力0日なら予算ベース）
       let salesForecast = totalBudget;
       if (salesEnteredDays > 0) {
         const paceRatio = elapsedBudget > 0 ? (totalSales / elapsedBudget) : 1;
@@ -817,11 +887,9 @@
       const forecastProfit = Math.round(salesForecast - forecastTheoCost - totalLaborMonth - totalFixed);
       const forecastProfitRate = salesForecast > 0 ? (forecastProfit / salesForecast) * 100 : 0;
 
-      // 現在までの経過利益（経過日割り固定費差し引き）
       const elapsedFixed = Math.round(dailyFixed * salesEnteredDays);
       const currentProfit = Math.round(totalSales - totalTheoCost - totalLaborActualDays - elapsedFixed);
 
-      // 損益分岐点（BEP）：(月間固定費 + 月間人件費計) / (1 - 原価率)
       const marginRate = Math.max(0.01, 1 - (costRate / 100));
       const totalFixedAndLabor = totalFixed + totalLaborMonth;
       const bepSales = Math.round(totalFixedAndLabor / marginRate);
@@ -863,7 +931,6 @@
     }
 
     function renderDashboard(m) {
-      // KPI 1: 売上
       document.getElementById('kpi-sales').textContent = m.totalSales.toLocaleString();
       document.getElementById('kpi-budget').textContent = m.totalBudget.toLocaleString();
       document.getElementById('kpi-sales-forecast').textContent = m.salesForecast.toLocaleString();
@@ -873,7 +940,6 @@
         ? 'text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800'
         : 'text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700';
 
-      // KPI 2: 原価率
       document.getElementById('kpi-cost-rate').textContent = m.actualCostRate.toFixed(1);
       document.getElementById('kpi-theo-cost').textContent = m.totalTheoCost.toLocaleString();
       document.getElementById('kpi-actual-purch').textContent = m.totalActualPurchase.toLocaleString();
@@ -884,7 +950,6 @@
         cBadge.textContent = '基準超過'; cBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-800';
       }
 
-      // KPI 3: 人件費率
       document.getElementById('kpi-labor-rate').textContent = m.actualLaborRate.toFixed(1);
       document.getElementById('kpi-labor-actual').textContent = m.totalLaborActualDays.toLocaleString();
       document.getElementById('kpi-labor-month').textContent = m.totalLaborMonth.toLocaleString();
@@ -895,7 +960,6 @@
         lBadge.textContent = '基準超過'; lBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-800';
       }
 
-      // KPI 4: FL比率
       document.getElementById('kpi-fl-rate').textContent = m.actualFlRate.toFixed(1);
       document.getElementById('kpi-fl-target').textContent = Number(appState.targetFlRate).toFixed(1);
       document.getElementById('kpi-fl-cost').textContent = (m.totalTheoCost + m.totalLaborActualDays).toLocaleString();
@@ -920,7 +984,6 @@
         flWrap.className = 'text-2xl font-bold mt-1 font-mono text-rose-600';
       }
 
-      // KPI 5: 営業利益
       document.getElementById('kpi-profit-forecast').textContent = m.forecastProfit.toLocaleString();
       document.getElementById('kpi-profit-current').textContent = m.currentProfit.toLocaleString();
       document.getElementById('kpi-profit-rate').textContent = m.forecastProfitRate.toFixed(1);
@@ -934,7 +997,6 @@
         pBadge.textContent = '赤字警戒'; pBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300';
       }
 
-      // 損益分岐点（BEP）
       document.getElementById('bep-current-sales').textContent = m.totalSales.toLocaleString();
       document.getElementById('bep-target-sales').textContent = m.bepSales.toLocaleString();
       document.getElementById('bep-percent').textContent = m.bepPercent.toFixed(1);
@@ -952,7 +1014,6 @@
         bepPill.className = 'text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-800';
       }
 
-      // 客数・客単価
       document.getElementById('cust-days').textContent = m.customerDays;
       document.getElementById('cust-total').textContent = m.totalCustomers.toLocaleString();
       const salesWithCust = m.dailyList.filter(r => r.hasSales && r.hasCust).reduce((s, r) => s + r.sales, 0);
@@ -961,7 +1022,6 @@
       document.getElementById('cust-avg-spend').textContent = avgSpend.toLocaleString();
       document.getElementById('cust-avg-day').textContent = avgDayCust;
 
-      // ロスチェック
       document.getElementById('loss-theo').textContent = m.totalTheoCost.toLocaleString();
       document.getElementById('loss-actual').textContent = m.totalActualPurchase.toLocaleString();
       const diffEl = document.getElementById('loss-diff');
@@ -1074,7 +1134,7 @@
           <td class="py-1.5 px-2 text-right font-mono text-slate-700" id="cell-cost-${r.day}">${r.hasSales ? '¥' + r.theoCost.toLocaleString() : '-'}</td>
           <td class="py-1.5 px-1.5 text-right whitespace-nowrap">
             <input type="number" value="${r.rawLabor || ''}" placeholder="0" onchange="updateDailyField(${r.day}, 'labor', this.value)"
-              title="社員日割り(+¥${m.dailySalaried.toLocaleString()})は自動加算されます"
+              title="追加社員日割り(+¥${m.dailySalaried.toLocaleString()})は自動加算されます"
               class="w-20 text-right font-mono border border-slate-200 rounded px-1.5 py-1 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:outline-none">
           </td>
           <td class="py-1.5 px-2 text-center whitespace-nowrap">
@@ -1137,7 +1197,7 @@
       document.querySelectorAll('.opt-col').forEach(el => el.classList.toggle('hidden', !show));
     }
 
-    // ====== データ連携（ChefCost AI & ShiftCraft） ======
+    // ====== データ連携（ChefCost AI & ShiftCraft 完全一致仕様） ======
     function renderSyncTab(m) {
       document.getElementById('sync-chef-weighted').textContent = Number(appState.chefCostSync.weightedRate).toFixed(1);
       document.getElementById('sync-chef-simple').textContent = Number(appState.chefCostSync.simpleRate).toFixed(1);
@@ -1153,7 +1213,16 @@
       document.getElementById('monthly-salaried-labor').value = appState.shiftCraftSync.monthlySalariedLabor || 0;
     }
 
-    function calcChefCostRates(ingredientsMaster, savedRecipes) {
+    // ChefCost AI: chefcost_summary_v1 優先、なければ ingredients + recipes から再計算
+    function extractChefCostRates(summaryObj, ingredientsMaster, savedRecipes) {
+      if (summaryObj && typeof summaryObj === 'object' && (Number(summaryObj.menuCount) > 0 || Number(summaryObj.weightedCostRate) > 0)) {
+        return {
+          weightedRate: Number(Number(summaryObj.weightedCostRate || 0).toFixed(1)),
+          simpleRate: Number(Number(summaryObj.simpleAvgCostRate || summaryObj.weightedCostRate || 0).toFixed(1)),
+          menuCount: Number(summaryObj.menuCount || 0)
+        };
+      }
+
       const menus = (savedRecipes || []).filter(r => r.type === 'menu' && Number(r.sellingPrice) > 0);
       if (menus.length === 0) return null;
 
@@ -1187,21 +1256,29 @@
 
     function syncFromChefCostLocal(silent = false) {
       try {
+        const rawSummary = localStorage.getItem(CHEFCOST_SUMMARY_KEY);
         const rawRec = localStorage.getItem(CHEFCOST_REC_KEY);
         const rawIng = localStorage.getItem(CHEFCOST_ING_KEY);
-        if (!rawRec) {
+
+        if (!rawSummary && !rawRec) {
           if (!silent) alert('同じブラウザ内にChefCost AIのデータが見つかりませんでした。\n別URL・別端末の場合は「ChefCost JSONを読込」をご利用ください。');
           return false;
         }
-        const res = calcChefCostRates(rawIng ? JSON.parse(rawIng) : [], JSON.parse(rawRec));
+
+        const summaryObj = rawSummary ? JSON.parse(rawSummary) : null;
+        const ingArr = rawIng ? JSON.parse(rawIng) : [];
+        const recArr = rawRec ? JSON.parse(rawRec) : [];
+
+        const res = extractChefCostRates(summaryObj, ingArr, recArr);
         if (!res) {
           if (!silent) alert('ChefCost AIに販売価格付きのグランドメニューが見つかりませんでした。');
           return false;
         }
+
         appState.chefCostSync = { ...res, syncedAt: new Date().toLocaleString('ja-JP') };
         saveState();
         renderAll();
-        if (!silent) alert(`ChefCost AIから原価率を自動引用しました！\n対象メニュー: ${res.menuCount}品 / 加重平均: ${res.weightedRate}%`);
+        if (!silent) alert(`ChefCost AIから原価率を自動引用しました！\n対象メニュー: ${res.menuCount}品 / 加重平均: ${res.weightedRate}% / 単純平均: ${res.simpleRate}%`);
         return true;
       } catch (e) {
         if (!silent) alert('ChefCost AIデータの解析に失敗しました。');
@@ -1216,99 +1293,139 @@
       reader.onload = e => {
         try {
           const data = JSON.parse(e.target.result);
-          const res = calcChefCostRates(data.ingredientsMaster || [], data.savedRecipes || []);
-          if (!res) { alert('有効なChefCost AIのレシピデータが含まれていません。'); return; }
+          const res = extractChefCostRates(data.summary || null, data.ingredientsMaster || [], data.savedRecipes || []);
+          if (!res) { alert('有効なChefCost AIのデータが含まれていません。'); return; }
           appState.chefCostSync = { ...res, syncedAt: new Date().toLocaleString('ja-JP') };
           saveState();
           renderAll();
-          alert(`ChefCost AIのJSONを取り込みました！\n加重平均原価率: ${res.weightedRate}%（${res.menuCount}品目）`);
+          alert(`ChefCost AIのJSONを取り込みました！\n加重平均原価率: ${res.weightedRate}% / 単純平均: ${res.simpleRate}%（${res.menuCount}品目）`);
         } catch (err) { alert('JSONの読み込みに失敗しました。'); }
       };
       reader.readAsText(file);
     }
 
-    // ShiftCraftデータ汎用パーサー（localStorage / JSON共通）
+    // ShiftCraft: 時刻文字列 "HH:MM" -> 分
+    function parseTimeToMin(tStr) {
+      if (!tStr || typeof tStr !== 'string') return 0;
+      const parts = tStr.split(':').map(Number);
+      return (parts[0] || 0) * 60 + (parts[1] || 0);
+    }
+
+    // ShiftCraft: 1. shiftcraft_profit_sync_v1 (推奨) / 2. shiftcraft_v4_data (生データ) 完全対応
     function applyShiftCraftPayload(payload) {
+      if (!payload || typeof payload !== 'object') return 0;
+
       const mKey = getMonthKey();
       ensureMonthExists(mKey);
       const days = getDaysInMonth();
       let updatedCount = 0;
 
-      // 形式1: 日別予算・人件費マップ（salesTargets / dailyBudgets / dailyLabor等）
-      const budgets = payload.salesTargets || payload.dailyBudgets || payload.budgets || {};
-      const labors = payload.dailyLabor || payload.dailyCosts || payload.laborCosts || {};
-
-      for (let d = 1; d <= days; d++) {
-        const dateKey = `${mKey}-${String(d).padStart(2, '0')}`;
-        const bVal = budgets[dateKey] ?? budgets[d] ?? budgets[String(d)];
-        const lVal = labors[dateKey] ?? labors[d] ?? labors[String(d)];
-        if (bVal !== undefined && !isNaN(Number(bVal))) {
-          appState.months[mKey][d].budget = Math.round(Number(bVal));
-          updatedCount++;
-        }
-        if (lVal !== undefined && !isNaN(Number(lVal))) {
-          appState.months[mKey][d].labor = Math.round(Number(lVal));
-          updatedCount++;
-        }
-      }
-
-      // 形式2: スタッフ＋シフト配列から日別人件費を自動集計
-      if (Array.isArray(payload.staff) && payload.shifts) {
-        const staffMap = {};
-        let salariedTotal = 0;
-        payload.staff.forEach(s => {
-          staffMap[s.id] = s;
-          if (s.type === 'employee' || s.employmentType === '社員' || Number(s.monthlySalary) > 0) {
-            salariedTotal += (Number(s.monthlySalary) || 0) + (Number(s.monthlyTransport) || 0);
-          }
-        });
-        if (salariedTotal > 0) appState.shiftCraftSync.monthlySalariedLabor = salariedTotal;
-
+      // パターンA: profitSync 構造（shiftcraft_profit_sync_v1 本体、または JSON の profitSync フィールド）
+      const syncObj = payload.profitSync || (payload.daily ? payload : null);
+      if (syncObj && syncObj.daily && typeof syncObj.daily === 'object') {
         for (let d = 1; d <= days; d++) {
           const dateKey = `${mKey}-${String(d).padStart(2, '0')}`;
-          const dayShifts = Array.isArray(payload.shifts)
-            ? payload.shifts.filter(sh => sh.date === dateKey || Number(sh.day) === d)
-            : (payload.shifts[dateKey] || payload.shifts[d] || []);
-
-          if (Array.isArray(dayShifts) && dayShifts.length > 0) {
-            let dayCost = 0;
-            dayShifts.forEach(sh => {
-              const st = staffMap[sh.staffId] || {};
-              const wage = Number(sh.hourlyWage ?? st.hourlyWage ?? st.wage) || 0;
-              const hours = Number(sh.hours ?? sh.workHours) || 0;
-              const trans = Number(sh.transport ?? st.dailyTransport ?? st.transport) || 0;
-              dayCost += (wage * hours) + trans;
-            });
-            if (dayCost > 0) {
-              appState.months[mKey][d].labor = Math.round(dayCost);
+          const dayInfo = syncObj.daily[dateKey];
+          if (dayInfo && typeof dayInfo === 'object') {
+            if (dayInfo.salesTarget !== undefined && !isNaN(Number(dayInfo.salesTarget))) {
+              appState.months[mKey][d].budget = Math.round(Number(dayInfo.salesTarget));
+              updatedCount++;
+            }
+            if (dayInfo.totalLaborCost !== undefined && !isNaN(Number(dayInfo.totalLaborCost))) {
+              appState.months[mKey][d].labor = Math.round(Number(dayInfo.totalLaborCost));
               updatedCount++;
             }
           }
         }
+        // totalLaborCost には社員の日額換算人件費が含まれているため、二重計上防止で0にセット
+        if (updatedCount > 0) {
+          appState.shiftCraftSync.monthlySalariedLabor = 0;
+          appState.shiftCraftSync.syncedAt = new Date().toLocaleString('ja-JP');
+          saveState();
+          renderAll();
+          return updatedCount;
+        }
       }
 
-      if (updatedCount > 0) {
-        appState.shiftCraftSync.syncedAt = new Date().toLocaleString('ja-JP');
-        saveState();
-        renderAll();
+      // パターンB: shiftcraft_v4_data 生データからの直接集計
+      if (payload.sales || (Array.isArray(payload.staff) && payload.shifts)) {
+        const cfg = payload.config || {};
+        const empWorkDays = Math.max(1, Number(cfg.empWorkDays) || 22);
+        const lateRate = Number(cfg.lateRate) || 1.25;
+        const staffList = Array.isArray(payload.staff) ? payload.staff : [];
+        const shiftsObj = payload.shifts || {};
+        const salesObj = payload.sales || {};
+
+        for (let d = 1; d <= days; d++) {
+          const dateKey = `${mKey}-${String(d).padStart(2, '0')}`;
+          if (salesObj[dateKey] !== undefined && !isNaN(Number(salesObj[dateKey]))) {
+            appState.months[mKey][d].budget = Math.round(Number(salesObj[dateKey]));
+            updatedCount++;
+          }
+
+          let dayTotalLabor = 0;
+          let hasShiftForDay = false;
+          staffList.forEach(st => {
+            const shKey = `${st.id}_${dateKey}`;
+            const sh = shiftsObj[shKey];
+            if (!sh || !sh.start || !sh.end) return;
+            hasShiftForDay = true;
+
+            if (st.type === 'emp') {
+              const empDaily = Math.round((Number(st.monthly) || 0) / empWorkDays);
+              const empTrans = Number(st.transDailyCalc) || Math.round((Number(st.transMonthly) || 0) / empWorkDays);
+              dayTotalLabor += empDaily + empTrans;
+            } else {
+              let startMin = parseTimeToMin(sh.start);
+              let endMin = parseTimeToMin(sh.end);
+              if (endMin <= startMin) endMin += 24 * 60;
+              const breakMin = Number(sh.breakMin) || 0;
+              const totalWorkMin = Math.max(0, endMin - startMin - breakMin);
+              // 22:00 (1320分) 以降の深夜時間概算
+              const lateStart = Math.max(startMin, 22 * 60);
+              const lateMin = Math.max(0, Math.min(endMin, 29 * 60) - lateStart);
+              const normalMin = Math.max(0, totalWorkMin - lateMin);
+              const hourly = Number(st.hourly) || 0;
+              const wageCost = (normalMin / 60) * hourly + (lateMin / 60) * hourly * lateRate;
+              const trans = Number(st.transPerDay) || 0;
+              dayTotalLabor += Math.round(wageCost + trans);
+            }
+          });
+
+          if (hasShiftForDay) {
+            appState.months[mKey][d].labor = Math.round(dayTotalLabor);
+            updatedCount++;
+          }
+        }
+
+        if (updatedCount > 0) {
+          appState.shiftCraftSync.monthlySalariedLabor = 0;
+          appState.shiftCraftSync.syncedAt = new Date().toLocaleString('ja-JP');
+          saveState();
+          renderAll();
+        }
       }
+
       return updatedCount;
     }
 
     function syncFromShiftCraftLocal(silent = false) {
-      let foundKey = null;
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k && k.toLowerCase().includes('shiftcraft')) { foundKey = k; break; }
-      }
-      if (!foundKey) {
-        if (!silent) alert('同じブラウザ内にShiftCraftのデータが見つかりませんでした。\nShiftCraftから書き出したJSONファイルを読み込むか、日別テーブルで直接入力してください。');
-        return false;
-      }
       try {
-        const payload = JSON.parse(localStorage.getItem(foundKey));
+        const rawSync = localStorage.getItem(SHIFTCRAFT_SYNC_KEY);
+        const rawV4 = localStorage.getItem(SHIFTCRAFT_RAW_KEY);
+
+        if (!rawSync && !rawV4) {
+          if (!silent) alert('同じブラウザ内にShiftCraftのデータが見つかりませんでした。\nShiftCraftから書き出したJSONファイルを読み込むか、日別テーブルで直接入力してください。');
+          return false;
+        }
+
+        const payload = rawSync ? JSON.parse(rawSync) : JSON.parse(rawV4);
         const cnt = applyShiftCraftPayload(payload);
-        if (!silent) alert(cnt > 0 ? `ShiftCraftから${cnt}件の予算・人件費データを自動引用しました！` : 'ShiftCraftデータ内に今月分の日別シフトが見つかりませんでした。');
+        if (!silent) {
+          alert(cnt > 0
+            ? `ShiftCraftから今月分の予算・人件費データ（${cnt}項目）を自動引用しました！`
+            : `ShiftCraftデータ内に ${currentYear}年${currentMonth}月 分の日別データが見つかりませんでした。年月を確認してください。`);
+        }
         return cnt > 0;
       } catch (e) {
         if (!silent) alert('ShiftCraftデータの解析に失敗しました。');
@@ -1324,7 +1441,9 @@
         try {
           const payload = JSON.parse(e.target.result);
           const cnt = applyShiftCraftPayload(payload);
-          alert(cnt > 0 ? `ShiftCraftのJSONから${cnt}件のデータを反映しました！` : '該当月の人件費・予算データが見つかりませんでした。年月を確認してください。');
+          alert(cnt > 0
+            ? `ShiftCraftのJSONから今月分のデータ（${cnt}項目）を反映しました！`
+            : `該当月（${currentYear}年${currentMonth}月）の人件費・予算データが見つかりませんでした。年月を確認してください。`);
         } catch (err) { alert('JSONの読み込みに失敗しました。'); }
       };
       reader.readAsText(file);
@@ -1334,7 +1453,7 @@
       const cOk = syncFromChefCostLocal(true);
       const sOk = syncFromShiftCraftLocal(true);
       if (cOk || sOk) {
-        alert(`自動引用が完了しました！\n・ChefCost AI: ${cOk ? '同期成功' : 'データなし'}\n・ShiftCraft: ${sOk ? '同期成功' : 'データなし'}`);
+        alert(`自動引用が完了しました！\n・ChefCost AI: ${cOk ? '同期成功' : 'データなし'}\n・ShiftCraft: ${sOk ? '同期成功' : '該当月データなし'}`);
       } else {
         alert('同一ブラウザ内にChefCost AI / ShiftCraftの保存データが見つかりませんでした。\n「データ連携」タブからJSONファイルを読み込むか、デモデータをお試しください。');
       }
@@ -1568,6 +1687,7 @@
     }
 
     // 起動
+    renderSeriesNavigation();
     loadState();
     renderAll();
   </script>
