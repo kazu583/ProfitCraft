@@ -628,6 +628,7 @@
   <script>
     // ====== 0. シリーズ共通ナビ URL設定 ======
     const SERIES_TOOLS = [
+      { id: 'portal',      name: 'CraftPortal',  label: 'ポータル',       icon: 'fa-house',            url: 'https://kazu583.github.io/CraftPortal/',      current: false },
       { id: 'chefcost',    name: 'ChefCost AI',  label: '原価・レシピ',   icon: 'fa-utensils',         url: 'https://kazu583.github.io/ChefCost-AI/',      current: false },
       { id: 'menucraft',   name: 'MenuCraft AI', label: 'メニュー表',     icon: 'fa-book-open-reader', url: 'https://kazu583.github.io/MenuCraft-AI-PRO/', current: false },
       { id: 'shiftcraft',  name: 'ShiftCraft',   label: 'シフト・人件費', icon: 'fa-calendar-days',    url: 'https://kazu583.github.io/ShiftCraft/',       current: false },
@@ -1381,7 +1382,6 @@
               if (endMin <= startMin) endMin += 24 * 60;
               const breakMin = Number(sh.breakMin) || 0;
               const totalWorkMin = Math.max(0, endMin - startMin - breakMin);
-              // 22:00 (1320分) 以降の深夜時間概算
               const lateStart = Math.max(startMin, 22 * 60);
               const lateMin = Math.max(0, Math.min(endMin, 29 * 60) - lateStart);
               const normalMin = Math.max(0, totalWorkMin - lateMin);
